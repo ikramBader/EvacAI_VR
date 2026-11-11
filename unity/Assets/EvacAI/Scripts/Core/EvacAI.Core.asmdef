@@ -1,0 +1,9 @@
+{
+  "name": "EvacAI.Core",
+  "rootNamespace": "EvacAI.Core",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
+}

@@ -1,0 +1,22 @@
+{
+  "name": "EvacAI.Tests.PlayMode",
+  "rootNamespace": "EvacAI.Tests.PlayMode",
+  "references": [
+    "EvacAI.Core",
+    "EvacAI.Simulation",
+    "EvacAI.Facade",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
+}

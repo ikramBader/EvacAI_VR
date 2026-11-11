@@ -1,0 +1,11 @@
+{
+  "Id": "office_fire_01",
+  "Name": "Office Floor - Fire Drill",
+  "AgentCount": 25,
+  "TimeLimitSeconds": 300,
+  "Exits": ["Exit_A", "Exit_B"],
+  "Hazards": [
+    { "Type": "Fire", "TriggerTime": 20, "TargetId": "Room_3" },
+    { "Type": "BlockedExit", "TriggerTime": 60, "TargetId": "Exit_A" }
+  ]
+}

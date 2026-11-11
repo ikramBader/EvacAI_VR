@@ -1,0 +1,25 @@
+{
+  "name": "EvacAI.Tests.EditMode",
+  "rootNamespace": "EvacAI.Tests.EditMode",
+  "references": [
+    "EvacAI.Core",
+    "EvacAI.Auth",
+    "EvacAI.Scenario",
+    "EvacAI.DataLogging",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
+}

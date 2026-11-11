@@ -1,0 +1,13 @@
+[project]
+name = "evacai-analytics"
+version = "0.1.0"
+description = "Offline analytics for EvacAI VR session logs"
+requires-python = ">=3.9"
+dependencies = ["pandas", "numpy", "matplotlib"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

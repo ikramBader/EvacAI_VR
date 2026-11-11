@@ -1,0 +1,9 @@
+{
+  "name": "EvacAI.Facade",
+  "rootNamespace": "EvacAI.Facade",
+  "references": ["EvacAI.Core","EvacAI.Simulation","EvacAI.Scenario","EvacAI.DataLogging","EvacAI.Auth"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
+}

@@ -1,0 +1,120 @@
+# =====================================================
+# EvacAI VR - Unity (Meta Quest) + Python analytics
+# =====================================================
+
+# ---------- Unity: generated folders ----------
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/[Mm]emoryCaptures/
+**/[Rr]ecordings/
+
+# Never ignore .meta files (Unity needs them for GUID references)
+# Asset-related folders created by Unity
+**/[Aa]ssets/Plugins/Editor/JetBrains*
+**/[Aa]ssets/[Ss]treamingAssets/aa.meta
+**/[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# ---------- Unity: IDE / generated project files ----------
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+.gradle/
+ExportedObj/
+.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+
+# ---------- Unity: builds & Quest/Android artifacts ----------
+*.apk
+*.aab
+*.unitypackage
+*.app
+*.obb
+*.keystore
+*.jks
+*.keyalias
+*.idsig
+*.symbols.zip
+*.dSYM/
+# Oculus / Meta tools
+ovr-platform-util*
+*.ovrscene
+
+# Code coverage / test results
+/[Cc]ode[Cc]overage/
+TestResults/
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+.python-version
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ---------- Research data (may contain participant data - never commit!) ----------
+analytics/data/raw/*
+analytics/data/processed/*
+analytics/reports/*
+!analytics/data/raw/.gitkeep
+!analytics/data/processed/.gitkeep
+!analytics/reports/.gitkeep
+*.sqlite
+*.db
+# Session logs pulled from the headset
+**/Sessions/*.csv
+
+# ---------- Secrets ----------
+.env
+.env.*
+!.env.example
+secrets.json
+
+# ---------- OS ----------
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.swp
+*~

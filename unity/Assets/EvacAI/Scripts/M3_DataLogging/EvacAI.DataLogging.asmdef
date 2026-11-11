@@ -1,0 +1,9 @@
+{
+  "name": "EvacAI.DataLogging",
+  "rootNamespace": "EvacAI.DataLogging",
+  "references": ["EvacAI.Core"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
+}

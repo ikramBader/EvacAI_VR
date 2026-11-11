@@ -1,0 +1,9 @@
+{
+  "name": "EvacAI.Scenario",
+  "rootNamespace": "EvacAI.Scenario",
+  "references": ["EvacAI.Core"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
+}
