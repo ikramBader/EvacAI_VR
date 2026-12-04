@@ -45,11 +45,7 @@ namespace EvacAI.Scenario
                     "Session state is unavailable.");
             }
 
-            if (simulation.IsRunning)
-            {
-                throw new InvalidOperationException(
-                    "Session is in progress.");
-            }
+            new ConfigLock(simulation).EnsureUnlocked();
 
             if (scenario == null)
             {
@@ -128,6 +124,132 @@ namespace EvacAI.Scenario
                 File.Move(tempPath, filePath);
 
                 return created;
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
+        }
+        public Core.Scenario Configure(
+    string scenarioId,
+    string[] enabledObstacles,
+    string informationCue,
+    int? timeLimitSec,
+    IEnumerable<string> validObstacleSlots,
+    IAuthService auth,
+    ISimulation simulation)
+        {
+            if (auth == null ||
+                !auth.IsResearcherAuthenticated ||
+                !auth.HasPermission(
+                    Permission.EditScenario))
+            {
+                throw new UnauthorizedAccessException(
+                    "Researcher access required.");
+            }
+
+            new ConfigLock(simulation).EnsureUnlocked();
+
+            if (string.IsNullOrEmpty(scenarioId) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(
+                    scenarioId,
+                    @"\A[A-Za-z0-9_-]{1,64}\z"))
+            {
+                throw new InvalidDataException(
+                    "Invalid scenarioId.");
+            }
+
+            string filePath = Path.Combine(
+                _directory,
+                scenarioId + ".json");
+
+            if (!File.Exists(filePath))
+            {
+                throw new FileNotFoundException(
+                    "Scenario not found.");
+            }
+
+            var scenario =
+                JsonUtility.FromJson<Core.Scenario>(
+                    File.ReadAllText(filePath));
+
+            string existingError =
+                ScenarioValidator.ValidateScenario(
+                    scenario,
+                    validObstacleSlots);
+
+            if (existingError != null)
+                throw new InvalidDataException(existingError);
+
+            if (scenario.scenarioId != scenarioId)
+            {
+                throw new InvalidDataException(
+                    "Scenario ID does not match file name.");
+            }
+
+            if (enabledObstacles != null)
+            {
+                scenario.enabledObstacles =
+                    (string[])enabledObstacles.Clone();
+            }
+
+            if (informationCue != null)
+            {
+                scenario.informationCue =
+                    informationCue;
+            }
+
+            if (timeLimitSec.HasValue)
+            {
+                scenario.timeLimitSec =
+                    timeLimitSec.Value;
+            }
+
+            string error =
+                ScenarioValidator.ValidateScenario(
+                    scenario,
+                    validObstacleSlots);
+
+            if (error != null)
+                throw new InvalidDataException(error);
+
+            scenario.revision =
+                checked(scenario.revision + 1);
+
+            string tempPath =
+                filePath + "." +
+                Guid.NewGuid().ToString("N") +
+                ".tmp";
+
+            try
+            {
+                string json =
+                    JsonUtility.ToJson(scenario, true);
+
+                byte[] bytes =
+                    new UTF8Encoding(false)
+                        .GetBytes(json);
+
+                using (var stream = new FileStream(
+                    tempPath,
+                    FileMode.CreateNew,
+                    FileAccess.Write))
+                {
+                    stream.Write(
+                        bytes,
+                        0,
+                        bytes.Length);
+
+                    stream.Flush(true);
+                }
+
+                File.Replace(
+                    tempPath,
+                    filePath,
+                    null);
+
+                return scenario;
             }
             finally
             {
