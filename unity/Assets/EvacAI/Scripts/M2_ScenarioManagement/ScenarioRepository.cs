@@ -257,5 +257,71 @@ namespace EvacAI.Scenario
                     File.Delete(tempPath);
             }
         }
+        public Core.Scenario LoadScenario(
+            string scenarioId,
+            IEnumerable<string> validObstacleSlots)
+        {
+            if (string.IsNullOrEmpty(scenarioId) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(
+                    scenarioId,
+                    @"\A[A-Za-z0-9_-]{1,64}\z"))
+            {
+                throw new InvalidDataException(
+                    "Invalid scenarioId.");
+            }
+
+            string filePath = Path.Combine(
+                _directory,
+                scenarioId + ".json");
+
+            if (!File.Exists(filePath))
+            {
+                throw new FileNotFoundException(
+                    "Scenario not found.");
+            }
+
+            var scenario =
+                JsonUtility.FromJson<Core.Scenario>(
+                    File.ReadAllText(filePath));
+
+            string error =
+                ScenarioValidator.ValidateScenario(
+                    scenario,
+                    validObstacleSlots);
+
+            if (error != null)
+            {
+                throw new InvalidDataException(error);
+            }
+
+            if (scenario.scenarioId != scenarioId)
+            {
+                throw new InvalidDataException(
+                    "Scenario ID does not match file name.");
+            }
+
+            return scenario;
+        }
+
+        public IReadOnlyList<string> ListScenarioIds()
+        {
+            var ids = new List<string>();
+
+            if (!Directory.Exists(_directory))
+            {
+                return ids;
+            }
+
+            foreach (string file in
+                Directory.GetFiles(_directory, "*.json"))
+            {
+                ids.Add(
+                    Path.GetFileNameWithoutExtension(file));
+            }
+
+            ids.Sort(StringComparer.Ordinal);
+
+            return ids;
+        }
     }
 }
