@@ -1,3 +1,4 @@
+using EventType = EvacAI.Core.EventType;
 using System;
 using System.Collections;
 using System.Collections.Generic;
