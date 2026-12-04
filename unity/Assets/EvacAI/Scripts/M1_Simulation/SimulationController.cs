@@ -1,3 +1,4 @@
+using EventType = EvacAI.Core.EventType;
 using System;
 using UnityEngine;
 using EvacAI.Core;
