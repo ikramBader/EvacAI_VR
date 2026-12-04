@@ -31,18 +31,28 @@ namespace EvacAI.Core
     /// <summary>M4</summary>
     public interface IAuthService
     {
-        bool TryLogin(string username, string password, out UserRole role);
-        bool IsAllowed(UserRole role, Permission permission);
+        bool TryLoginWithPin(string pin);
+        bool HasPermission(Permission permission);
+        void Logout();
+
+        UserRole CurrentRole { get; }
+        bool IsResearcherAuthenticated { get; }
+        int LockoutRemainingSeconds { get; }
     }
 
     /// <summary>M6 - the only entry point the UI (M5) may use.</summary>
     public interface IEvacAIFacade
     {
-        bool Login(string username, string password);
+        bool LoginWithPin(string pin);
+        void Logout();
+
         IReadOnlyList<string> GetScenarios();
         bool StartSession(string scenarioId);
         void StopSession();
         SessionSummary GetLastSummary();
+
         UserRole CurrentRole { get; }
+        bool IsResearcherAuthenticated { get; }
+        int LockoutRemainingSeconds { get; }
     }
 }

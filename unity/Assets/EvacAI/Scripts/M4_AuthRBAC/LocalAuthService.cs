@@ -1,44 +1,271 @@
-using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
+using System;
+using System.IO;
+using System.Globalization;
 using EvacAI.Core;
 
 namespace EvacAI.Auth
 {
-    /// <summary>M4: offline local auth + role based access control. Replace seed users with a persisted store.</summary>
+    /// <summary>
+    /// M4: Offline PIN authentication and RBAC.
+    /// </summary>
     public class LocalAuthService : IAuthService
     {
-        private struct Record { public string Salt; public string Hash; public UserRole Role; }
+        private readonly PinVerifier _pinVerifier =
+            new PinVerifier();
 
-        private readonly Dictionary<string, Record> _users = new Dictionary<string, Record>();
-        private readonly Dictionary<UserRole, HashSet<Permission>> _policy = new Dictionary<UserRole, HashSet<Permission>>
-        {
-            { UserRole.Participant, new HashSet<Permission>{ Permission.RunSession } },
-            { UserRole.Operator,    new HashSet<Permission>{ Permission.RunSession, Permission.LoadScenario, Permission.ViewSummary } },
-            { UserRole.Researcher,  new HashSet<Permission>{ Permission.RunSession, Permission.LoadScenario, Permission.ViewSummary, Permission.ExportData } },
-            { UserRole.Admin,       new HashSet<Permission>{ Permission.RunSession, Permission.LoadScenario, Permission.EditScenario, Permission.ViewSummary, Permission.ExportData, Permission.ManageUsers } },
-        };
+        private readonly LockoutPolicy _lockoutPolicy =
+            new LockoutPolicy();
 
-        public void AddUser(string username, string password, UserRole role)
+        private readonly AuthConfigStore _configStore;
+
+        private readonly RoleContext _roleContext =
+            new RoleContext();
+
+        private readonly AuthorizationGuard _authorizationGuard;
+
+        private AuthConfig _config;
+        private bool _storageFault;
+
+        public LocalAuthService()
+    : this(new AuthConfigStore())
         {
-            var salt = System.Guid.NewGuid().ToString("N");
-            _users[username] = new Record { Salt = salt, Hash = Hash(password, salt), Role = role };
         }
 
-        public bool TryLogin(string username, string password, out UserRole role)
+        internal LocalAuthService(AuthConfigStore configStore)
         {
-            role = UserRole.Participant;
-            if (!_users.TryGetValue(username, out var r)) return false;
-            if (Hash(password, r.Salt) != r.Hash) return false;
-            role = r.Role; return true;
+            _configStore = configStore
+                ?? throw new ArgumentNullException(
+                    nameof(configStore));
+
+            _authorizationGuard =
+                new AuthorizationGuard(_roleContext);
         }
 
-        public bool IsAllowed(UserRole role, Permission p) => _policy.TryGetValue(role, out var set) && set.Contains(p);
+        public UserRole CurrentRole =>
+            _roleContext.CurrentRole;
 
-        private static string Hash(string pw, string salt)
+        public bool IsResearcherAuthenticated =>
+            _roleContext.IsResearcherAuthenticated;
+
+        public int LockoutRemainingSeconds
         {
-            using (var kdf = new Rfc2898DeriveBytes(pw, Encoding.UTF8.GetBytes(salt), 10000))
-                return System.Convert.ToBase64String(kdf.GetBytes(32));
+            get
+            {
+                if (_storageFault)
+                    return 0;
+
+                try
+                {
+                    LoadConfig();
+
+                    if (_config == null ||
+                        !_lockoutPolicy.IsLocked())
+                        return 0;
+
+                    double remaining =
+                        (_lockoutPolicy.LockUntil.Value -
+                         DateTime.UtcNow).TotalSeconds;
+
+                    return Math.Max(
+                        0, (int)Math.Ceiling(remaining));
+                }
+                catch
+                {
+                    return 0;
+                }
+            }
+        }
+
+        private void LoadConfig()
+        {
+            _config = null;
+
+            if (!_configStore.Exists())
+                return;
+
+            AuthConfig config = _configStore.Load();
+
+            if (config.schemaVersion != "1.0" ||
+                config.kdf != "PBKDF2-HMAC-SHA256" ||
+                config.iterations <= 0)
+            {
+                throw new InvalidDataException(
+                    "Invalid authentication configuration.");
+            }
+
+            byte[] salt =
+                Convert.FromBase64String(config.salt);
+
+            byte[] hash =
+                Convert.FromBase64String(config.pinHash);
+
+            if (salt.Length != 16 || hash.Length != 32)
+            {
+                throw new InvalidDataException(
+                    "Invalid salt or hash size.");
+            }
+
+            DateTime? lockUntil = null;
+
+            if (!string.IsNullOrEmpty(config.lockUntil))
+            {
+                lockUntil = DateTime.ParseExact(
+                    config.lockUntil,
+                    "O",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind)
+                    .ToUniversalTime();
+            }
+
+            _lockoutPolicy.Restore(
+                config.failedAttempts,
+                lockUntil);
+
+            _config = config;
+        }
+
+        private void SaveConfig()
+        {
+            if (_config == null)
+            {
+                throw new InvalidOperationException(
+                    "Authentication is not configured.");
+            }
+
+            _config.failedAttempts =
+                _lockoutPolicy.FailedAttempts;
+
+            _config.lockUntil =
+                _lockoutPolicy.LockUntil.HasValue
+                    ? _lockoutPolicy.LockUntil.Value.ToString(
+                        "O", CultureInfo.InvariantCulture)
+                    : null;
+
+            try
+            {
+                _configStore.Save(_config);
+            }
+            catch
+            {
+                _storageFault = true;
+                _roleContext.EnterGuestMode();
+                throw;
+            }
+        }
+
+        internal void InitializePin(
+            string pin, int iterations)
+        {
+            if (_storageFault || _configStore.Exists())
+            {
+                throw new InvalidOperationException(
+                    "PIN initialization is unavailable.");
+            }
+
+            if (string.IsNullOrWhiteSpace(pin))
+            {
+                throw new ArgumentException(
+                    "PIN cannot be empty.", nameof(pin));
+            }
+
+            foreach (char digit in pin)
+            {
+                if (digit < '0' || digit > '9')
+                {
+                    throw new ArgumentException(
+                        "PIN must contain only digits.",
+                        nameof(pin));
+                }
+            }
+
+            if (iterations <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(iterations));
+            }
+
+            byte[] salt = _pinVerifier.GenerateSalt();
+
+            byte[] hash = _pinVerifier.HashPin(
+                pin, salt, iterations);
+
+            _config = new AuthConfig
+            {
+                schemaVersion = "1.0",
+                kdf = "PBKDF2-HMAC-SHA256",
+                iterations = iterations,
+                salt = Convert.ToBase64String(salt),
+                pinHash = Convert.ToBase64String(hash),
+                failedAttempts = 0,
+                lockUntil = null
+            };
+
+            _roleContext.EnterGuestMode();
+            _lockoutPolicy.Reset();
+
+            SaveConfig();
+        }
+
+        public bool TryLoginWithPin(string pin)
+        {
+            _roleContext.EnterGuestMode();
+
+            if (_storageFault)
+                return false;
+
+            try
+            {
+                LoadConfig();
+
+                if (_config == null)
+                    return false;
+
+                if (_lockoutPolicy.IsLocked())
+                    return false;
+
+                byte[] salt =
+                    Convert.FromBase64String(_config.salt);
+
+                byte[] expectedHash =
+                    Convert.FromBase64String(_config.pinHash);
+
+                bool isValid =
+                    !string.IsNullOrEmpty(pin) &&
+                    _pinVerifier.VerifyPin(
+                        pin,
+                        salt,
+                        _config.iterations,
+                        expectedHash);
+
+                if (!isValid)
+                {
+                    _lockoutPolicy.RegisterFailure();
+                    SaveConfig();
+                    return false;
+                }
+
+                _lockoutPolicy.Reset();
+                SaveConfig();
+
+                _roleContext.EnterResearcherMode();
+
+                return true;
+            }
+            catch (Exception)
+            {
+                _roleContext.EnterGuestMode();
+                return false;
+            }
+        }
+
+        public void Logout()
+        {
+            _roleContext.EnterGuestMode();
+        }
+
+        public bool HasPermission(Permission permission)
+        {
+            return _authorizationGuard.IsAllowed(permission);
         }
     }
 }
