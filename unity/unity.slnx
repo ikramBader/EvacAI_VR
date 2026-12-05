@@ -1,0 +1,11 @@
+﻿<Solution>
+  <Project Path="EvacAI.SummaryUI.csproj" />
+  <Project Path="EvacAI.Simulation.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="EvacAI.Auth.csproj" />
+  <Project Path="EvacAI.Tests.EditMode.csproj" />
+  <Project Path="EvacAI.DataLogging.csproj" />
+  <Project Path="EvacAI.Scenario.csproj" />
+  <Project Path="EvacAI.Facade.csproj" />
+  <Project Path="EvacAI.Core.csproj" />
+</Solution>
