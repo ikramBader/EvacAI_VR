@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using EvacAI.Core;
+using EventType = EvacAI.Core.EventType;
 
 namespace EvacAI.Simulation
 {
