@@ -5,6 +5,7 @@ using EvacAI.Auth;
 using EvacAI.DataLogging;
 using EvacAI.Scenario;
 using EvacAI.Simulation;
+using EventType = EvacAI.Core.EventType;
 
 namespace EvacAI.Facade
 {
