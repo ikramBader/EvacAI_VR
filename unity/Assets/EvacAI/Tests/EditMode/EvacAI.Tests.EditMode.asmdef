@@ -6,6 +6,7 @@
     "EvacAI.Auth",
     "EvacAI.Scenario",
     "EvacAI.DataLogging",
+    "EvacAI.Facade",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

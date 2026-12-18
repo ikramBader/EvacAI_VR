@@ -1,8 +1,8 @@
-using EventType = EvacAI.Core.EventType;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
-using EvacAI.Core;
 using EvacAI.Auth;
+using EvacAI.Core;
 using EvacAI.DataLogging;
 using EvacAI.Scenario;
 using EvacAI.Simulation;
@@ -10,106 +10,279 @@ using EvacAI.Simulation;
 namespace EvacAI.Facade
 {
     /// <summary>
-    /// M6: Single entry point for the application.
+    /// M6: single entry point for the UI (M5). A thin Unity wrapper:
+    /// all the logic lives in FacadeService. The old IEvacAIFacade
+    /// members are kept so existing UI code (LoginView, ...) still
+    /// works; the new members return a FacadeResult with a status code.
     /// </summary>
     public class EvacAIFacade : MonoBehaviour, IEvacAIFacade
     {
         [SerializeField]
         private SimulationController simulation;
 
-        private IAuthService _auth;
-        private IScenarioProvider _scenarios;
-        private IEventLogger _logger;
+        [Tooltip(
+            "Optional. If empty, obstacle slots are found in the " +
+            "loaded scene(s).")]
+        [SerializeField]
+        private ObstacleSlot[] obstacleSlots;
 
-        private string _user = "guest";
-        private SessionSummary _last;
+        private FacadeService _service;
 
-        public UserRole CurrentRole =>
-            _auth.CurrentRole;
+        private FacadeService Service
+        {
+            get
+            {
+                if (_service == null)
+                    _service = BuildService();
 
-        public bool IsResearcherAuthenticated =>
-            _auth.IsResearcherAuthenticated;
-        public int LockoutRemainingSeconds =>
-            _auth == null
-                ? 0
-                : _auth.LockoutRemainingSeconds;
+                return _service;
+            }
+        }
 
         private void Awake()
         {
-            _auth = new LocalAuthService();
-            _scenarios = new JsonScenarioProvider();
+            // Build early so configuration errors show at startup.
+            if (_service == null)
+                _service = BuildService();
+        }
+
+        private FacadeService BuildService()
+        {
+            // The login scene may have no simulation assigned. Use a
+            // stand-in so login and scenario management still work.
+            ISimulation sim = simulation != null
+                ? (ISimulation)simulation
+                : new UnavailableSimulation();
+
+            return new FacadeService(
+                new LocalAuthService(),
+                new ScenarioRepository(),
+                sim,
+                new SceneSessionEnvironment(obstacleSlots),
+                () => new CsvEventLogger());
+        }
+
+        // ------------------------------------------------------------
+        // IEvacAIFacade (kept for existing UI code)
+        // ------------------------------------------------------------
+
+        public UserRole CurrentRole
+        {
+            get { return Service.CurrentRole; }
+        }
+
+        public bool IsResearcherAuthenticated
+        {
+            get { return Service.IsResearcherAuthenticated; }
+        }
+
+        public int LockoutRemainingSeconds
+        {
+            get { return Service.LockoutRemainingSeconds; }
         }
 
         public bool LoginWithPin(string pin)
         {
-            bool success = _auth.TryLoginWithPin(pin);
-
-            _user = success ? "researcher" : "guest";
-
-            return success;
+            return Service.Login(pin).IsSuccess;
         }
 
         public void Logout()
         {
-            _auth.Logout();
-            _user = "guest";
+            Service.Logout();
         }
 
         public IReadOnlyList<string> GetScenarios()
         {
-            return _auth.HasPermission(Permission.LoadScenario)
-                ? _scenarios.ListScenarioIds()
+            FacadeResult<IReadOnlyList<string>> result =
+                Service.ListScenarios();
+
+            return result.IsSuccess
+                ? result.Value
                 : new List<string>();
         }
 
+        /// <summary>
+        /// Legacy signature. The participant does not choose the
+        /// scenario: the researcher's active scenario is started
+        /// (FR-11, FR-12). A non-empty scenarioId must match it.
+        /// </summary>
         public bool StartSession(string scenarioId)
         {
-            if (!_auth.HasPermission(Permission.RunSession)
-                || simulation.IsRunning)
+            if (!string.IsNullOrEmpty(scenarioId) &&
+                scenarioId != Service.ActiveScenarioId)
             {
                 return false;
             }
 
-            var scenario = _scenarios.Load(scenarioId);
-
-            _logger = new CsvEventLogger();
-
-            _logger.BeginSession(scenarioId, _user);
-
-            simulation.OnEvent += _logger.Log;
-            simulation.OnEvent += OnSimEvent;
-
-            simulation.Run(scenario);
-
-            return true;
+            return Service.StartSession().IsSuccess;
         }
 
         public void StopSession()
         {
-            if (_auth.HasPermission(Permission.RunSession))
-            {
-                simulation.Stop();
-            }
+            Service.StopSession();
         }
 
         public SessionSummary GetLastSummary()
         {
-            return _auth.HasPermission(Permission.ViewSummary)
-                ? _last
-                : null;
+            FacadeResult<SessionSummary> result =
+                Service.GetLastSummary();
+
+            return result.IsSuccess ? result.Value : null;
         }
 
-        private void OnSimEvent(LogEvent e)
+        // ------------------------------------------------------------
+        // New API: returns a status code and error code
+        // ------------------------------------------------------------
+
+        public FacadeResult<UserRole> Login(string pin)
         {
-            if (e.Type != EventType.SessionEnd)
-                return;
+            return Service.Login(pin);
+        }
 
-            simulation.OnEvent -= _logger.Log;
-            simulation.OnEvent -= OnSimEvent;
+        public FacadeResult<IReadOnlyList<string>> ListScenarios()
+        {
+            return Service.ListScenarios();
+        }
 
-            _last = simulation.BuildSummary();
+        public FacadeResult<Core.Scenario> CreateScenario(
+            Core.Scenario scenario)
+        {
+            return Service.CreateScenario(scenario);
+        }
 
-            _logger.EndSession(_last);
+        public FacadeResult<Core.Scenario> ConfigureScenario(
+            string scenarioId,
+            string[] enabledObstacles,
+            string informationCue,
+            int? timeLimitSec)
+        {
+            return Service.ConfigureScenario(
+                scenarioId,
+                enabledObstacles,
+                informationCue,
+                timeLimitSec);
+        }
+
+        public FacadeResult<Core.Scenario> SelectScenario(
+            string scenarioId)
+        {
+            return Service.SelectScenario(scenarioId);
+        }
+
+        public FacadeResult<Core.Scenario> GetActiveScenario()
+        {
+            return Service.GetActiveScenario();
+        }
+
+        public FacadeResult<SessionInfo> StartSession()
+        {
+            return Service.StartSession();
+        }
+
+        public FacadeResult StopSessionResult()
+        {
+            return Service.StopSession();
+        }
+
+        public FacadeResult<SessionSummary> GetSummary()
+        {
+            return Service.GetLastSummary();
+        }
+
+        // ------------------------------------------------------------
+        // Scene helpers
+        // ------------------------------------------------------------
+
+        private sealed class SceneSessionEnvironment
+            : ISessionEnvironment
+        {
+            private readonly ObstacleSlot[] _configured;
+
+            public SceneSessionEnvironment(ObstacleSlot[] configured)
+            {
+                _configured = configured;
+            }
+
+            public IReadOnlyCollection<string> ObstacleSlotIds
+            {
+                get
+                {
+                    var ids = new List<string>();
+
+                    foreach (ObstacleSlot slot in Slots())
+                    {
+                        if (slot != null &&
+                            !string.IsNullOrEmpty(slot.SlotId))
+                        {
+                            ids.Add(slot.SlotId);
+                        }
+                    }
+
+                    return ids;
+                }
+            }
+
+            public void ApplyScenario(Core.Scenario scenario)
+            {
+                foreach (ObstacleSlot slot in Slots())
+                {
+                    if (slot == null)
+                        continue;
+
+                    slot.SetEnabled(
+                        Array.IndexOf(
+                            scenario.enabledObstacles,
+                            slot.SlotId) >= 0);
+                }
+
+                // TODO(EV-15, M1): show scenario.informationCue as a
+                // text sign (FR-15) and play the alarm (FR-14).
+            }
+
+            private ObstacleSlot[] Slots()
+            {
+                if (_configured != null && _configured.Length > 0)
+                    return _configured;
+
+#pragma warning disable CS0618
+                return UnityEngine.Object
+                    .FindObjectsOfType<ObstacleSlot>(true);
+#pragma warning restore CS0618
+            }
+        }
+
+        /// <summary>
+        /// Used when no SimulationController is assigned (for example
+        /// in the login scene). Nothing ever runs, so config is never
+        /// locked, and starting a session fails with a clear message.
+        /// </summary>
+        private sealed class UnavailableSimulation : ISimulation
+        {
+            public event Action<LogEvent> OnEvent
+            {
+                add { }
+                remove { }
+            }
+
+            public bool IsRunning
+            {
+                get { return false; }
+            }
+
+            public void Run(ScenarioData scenario)
+            {
+                throw new InvalidOperationException(
+                    "Simulation is not available in this scene.");
+            }
+
+            public void Stop()
+            {
+            }
+
+            public SessionSummary BuildSummary()
+            {
+                return null;
+            }
         }
     }
 }
