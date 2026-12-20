@@ -195,7 +195,7 @@ namespace EvacAI.Facade
         // ------------------------------------------------------------
 
         private sealed class SceneSessionEnvironment
-            : ISessionEnvironment
+            : ISessionEnvironment, IBuildingInfo
         {
             private readonly ObstacleSlot[] _configured;
 
@@ -222,6 +222,29 @@ namespace EvacAI.Facade
                     return ids;
                 }
             }
+
+            public IReadOnlyCollection<string> ExitIds
+            {
+                get
+                {
+                    var ids = new List<string>();
+#pragma warning disable CS0618
+                    var b = UnityEngine.Object
+                        .FindObjectOfType<EvacAI.M1Simulation.BuildingController>(true);
+#pragma warning restore CS0618
+                    if (b != null)
+                    {
+                        foreach (var e in b.Exits)
+                        {
+                            if (e != null)
+                                ids.Add(e.ExitId);
+                        }
+                    }
+
+                    return ids;
+                }
+            }
+
 
             public void ApplyScenario(Core.Scenario scenario)
             {
