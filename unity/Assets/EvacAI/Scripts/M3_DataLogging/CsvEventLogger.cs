@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using UnityEngine;
 using EvacAI.Core;
-using EventType = EvacAI.Core.EventType;
 
 namespace EvacAI.DataLogging
 {
