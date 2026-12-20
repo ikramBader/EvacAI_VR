@@ -15,7 +15,7 @@ namespace EvacAI.Facade
     /// members are kept so existing UI code (LoginView, ...) still
     /// works; the new members return a FacadeResult with a status code.
     /// </summary>
-    public class EvacAIFacade : MonoBehaviour, IEvacAIFacade
+    public partial class EvacAIFacade : MonoBehaviour, IEvacAIFacade
     {
         [SerializeField]
         private SimulationController simulation;

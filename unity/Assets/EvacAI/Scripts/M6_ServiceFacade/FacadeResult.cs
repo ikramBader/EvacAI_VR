@@ -35,6 +35,7 @@ namespace EvacAI.Facade
         SessionInProgress,
         ValidationFailed,
         PinLocked,
+        ExportWriteFailed,
         Internal
     }
 

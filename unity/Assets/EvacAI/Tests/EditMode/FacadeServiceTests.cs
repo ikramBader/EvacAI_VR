@@ -19,7 +19,7 @@ namespace EvacAI.Tests.EditMode
 
         // ---------------- fakes ----------------
 
-        private sealed class FakeAuth : IAuthService
+        internal sealed class FakeAuth : IAuthService
         {
             public const string ValidPin = "123456";
 
@@ -97,7 +97,7 @@ namespace EvacAI.Tests.EditMode
             }
         }
 
-        private sealed class FakeSimulation : ISimulation
+        internal sealed class FakeSimulation : ISimulation
         {
             public event Action<LogEvent> OnEvent;
 
@@ -164,7 +164,7 @@ namespace EvacAI.Tests.EditMode
             }
         }
 
-        private sealed class FakeEnvironment : ISessionEnvironment
+        internal sealed class FakeEnvironment : ISessionEnvironment
         {
             public Core.Scenario Applied { get; private set; }
 
@@ -179,7 +179,7 @@ namespace EvacAI.Tests.EditMode
             }
         }
 
-        private sealed class FakeLogger : IEventLogger
+        internal sealed class FakeLogger : IEventLogger
         {
             public bool ThrowOnBegin;
             public bool ThrowOnEnd;
