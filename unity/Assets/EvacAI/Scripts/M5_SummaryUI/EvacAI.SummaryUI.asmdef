@@ -4,6 +4,7 @@
   "references": [
     "EvacAI.Core",
     "EvacAI.Facade",
+    "EvacAI.DataLogging",
     "Unity.TextMeshPro",
     "Unity.ugui"
   ],

@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using EvacAI.Core;
 
@@ -13,8 +11,8 @@ namespace EvacAI.DataLogging
     /// <summary>
     /// M3 ExportService (FR-48): copy service plus manifest.
     ///
-    /// Reads saved records from  .../EvacAI/sessions/{sessionId}.json
-    /// and writes a new folder     .../EvacAI/exports/{exportId}/
+    /// Reads saved records through SessionRecordRepository and writes
+    /// a new folder  .../EvacAI/exports/{exportId}/
     ///   JSON: the record files (and their .sha256 sidecars) copied
     ///         byte for byte, plus manifest.json
     ///   CSV : sessions.csv (one row per session), plus manifest.json
@@ -30,22 +28,13 @@ namespace EvacAI.DataLogging
     /// </summary>
     public sealed class ExportService : IExportService
     {
-        private const string SupportedSchema = "1.0";
         private const string CsvFileName = "sessions.csv";
         private const string ManifestFileName = "manifest.json";
-
-        private static readonly Regex SessionIdPattern =
-            new Regex(@"\A[A-Za-z0-9-]{1,64}\z");
-
-        // JsonUtility cannot read null into a float, so a null
-        // pathEfficiency is turned into -1 before parsing.
-        private static readonly Regex NullEfficiency =
-            new Regex("\"pathEfficiency\"\\s*:\\s*null");
 
         private static readonly UTF8Encoding Utf8 =
             new UTF8Encoding(false);
 
-        private readonly string _sessionsDirectory;
+        private readonly SessionRecordRepository _records;
         private readonly string _exportsDirectory;
         private readonly Func<DateTime> _utcNow;
 
@@ -69,9 +58,13 @@ namespace EvacAI.DataLogging
             string exportsDirectory,
             Func<DateTime> utcNow)
         {
-            _sessionsDirectory = sessionsDirectory
-                ?? throw new ArgumentNullException(
+            if (sessionsDirectory == null)
+            {
+                throw new ArgumentNullException(
                     nameof(sessionsDirectory));
+            }
+
+            _records = new SessionRecordRepository(sessionsDirectory);
 
             _exportsDirectory = exportsDirectory
                 ?? throw new ArgumentNullException(
@@ -102,10 +95,10 @@ namespace EvacAI.DataLogging
             List<string> ids = CleanIds(sessionIds);
 
             // 1. Read and verify everything first (nothing is written).
-            var records = new List<LoadedRecord>();
+            var records = new List<LoadedSessionRecord>();
 
             foreach (string id in ids)
-                records.Add(Load(id));
+                records.Add(_records.LoadVerified(id));
 
             // 2. Build the export in a temporary folder.
             DateTime now = _utcNow();
@@ -164,10 +157,6 @@ namespace EvacAI.DataLogging
                 files);
         }
 
-        // ------------------------------------------------------------
-        // Reading and checking records
-        // ------------------------------------------------------------
-
         private static List<string> CleanIds(
             IReadOnlyList<string> sessionIds)
         {
@@ -181,7 +170,7 @@ namespace EvacAI.DataLogging
 
             foreach (string id in sessionIds)
             {
-                if (id == null || !SessionIdPattern.IsMatch(id))
+                if (!SessionRecordRepository.IsValidSessionId(id))
                     throw new ArgumentException("Invalid session id.");
 
                 if (!ids.Contains(id))
@@ -190,99 +179,6 @@ namespace EvacAI.DataLogging
 
             return ids;
         }
-
-        private LoadedRecord Load(string id)
-        {
-            string jsonPath =
-                Path.Combine(_sessionsDirectory, id + ".json");
-
-            if (!File.Exists(jsonPath))
-            {
-                throw new FileNotFoundException(
-                    "Session record not found: " + id);
-            }
-
-            byte[] bytes = File.ReadAllBytes(jsonPath);
-
-            string sidecarPath = SidecarPath(id);
-            bool hasSidecar = File.Exists(sidecarPath);
-
-            if (hasSidecar)
-            {
-                string expected = File.ReadAllText(sidecarPath)
-                    .Trim()
-                    .ToLowerInvariant();
-
-                if (expected != Sha256Hex(bytes))
-                {
-                    throw new InvalidDataException(
-                        "Record failed the integrity check: " + id);
-                }
-            }
-
-            return new LoadedRecord(
-                id, bytes, hasSidecar, Parse(bytes, id));
-        }
-
-        private string SidecarPath(string id)
-        {
-            return Path.Combine(_sessionsDirectory, id + ".sha256");
-        }
-
-        private static SessionRecordData Parse(byte[] bytes, string id)
-        {
-            string text = Utf8.GetString(bytes);
-
-            if (text.Length > 0 && text[0] == '\uFEFF')
-                text = text.Substring(1);
-
-            text = NullEfficiency.Replace(
-                text, "\"pathEfficiency\":-1");
-
-            SessionRecordData record;
-
-            try
-            {
-                record = JsonUtility.FromJson<SessionRecordData>(text);
-            }
-            catch (ArgumentException)
-            {
-                throw new InvalidDataException(
-                    "Record is not valid JSON: " + id);
-            }
-
-            if (record == null || record.sessionId != id)
-            {
-                throw new InvalidDataException(
-                    "Record does not match its file name: " + id);
-            }
-
-            if (record.schemaVersion != SupportedSchema)
-            {
-                throw new InvalidDataException(
-                    "Unsupported schemaVersion in record: " + id);
-            }
-
-            return record;
-        }
-
-        private static string Sha256Hex(byte[] bytes)
-        {
-            using (SHA256 sha = SHA256.Create())
-            {
-                byte[] hash = sha.ComputeHash(bytes);
-                var sb = new StringBuilder(hash.Length * 2);
-
-                foreach (byte b in hash)
-                    sb.Append(b.ToString("x2"));
-
-                return sb.ToString();
-            }
-        }
-
-        // ------------------------------------------------------------
-        // Writing
-        // ------------------------------------------------------------
 
         private string NextExportId(DateTime now)
         {
@@ -304,11 +200,11 @@ namespace EvacAI.DataLogging
         }
 
         private void WriteJson(
-            List<LoadedRecord> records,
+            List<LoadedSessionRecord> records,
             string directory,
             List<string> files)
         {
-            foreach (LoadedRecord r in records)
+            foreach (LoadedSessionRecord r in records)
             {
                 string jsonName = r.Id + ".json";
 
@@ -322,7 +218,7 @@ namespace EvacAI.DataLogging
                     string sidecarName = r.Id + ".sha256";
 
                     File.Copy(
-                        SidecarPath(r.Id),
+                        _records.SidecarPath(r.Id),
                         Path.Combine(directory, sidecarName));
 
                     files.Add(sidecarName);
@@ -331,7 +227,7 @@ namespace EvacAI.DataLogging
         }
 
         private static void WriteCsv(
-            List<LoadedRecord> records,
+            List<LoadedSessionRecord> records,
             string directory,
             List<string> files)
         {
@@ -343,7 +239,7 @@ namespace EvacAI.DataLogging
                 "shortestPathLengthM,actualPathLengthM,pathEfficiency," +
                 "routeJson\r\n");
 
-            foreach (LoadedRecord r in records)
+            foreach (LoadedSessionRecord r in records)
             {
                 SessionRecordData d = r.Data;
 
@@ -424,26 +320,6 @@ namespace EvacAI.DataLogging
             catch (Exception)
             {
                 // Best effort: the original exception is more useful.
-            }
-        }
-
-        private sealed class LoadedRecord
-        {
-            public string Id { get; }
-            public byte[] Bytes { get; }
-            public bool HasSidecar { get; }
-            public SessionRecordData Data { get; }
-
-            public LoadedRecord(
-                string id,
-                byte[] bytes,
-                bool hasSidecar,
-                SessionRecordData data)
-            {
-                Id = id;
-                Bytes = bytes;
-                HasSidecar = hasSidecar;
-                Data = data;
             }
         }
     }
