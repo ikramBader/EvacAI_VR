@@ -28,6 +28,53 @@ namespace EvacAI.Facade
         private ObstacleSlot[] obstacleSlots;
 
         private FacadeService _service;
+        [SerializeField] private Transform participant;
+        private CsvEventLogger sessionLogger;
+
+        private IEventLogger CreateSessionLogger()
+        {
+            var target = participant;
+            if (target == null && Camera.main != null) target = Camera.main.transform;
+            if (target == null) Debug.LogWarning("EV-19: no participant or main camera.");
+            sessionLogger = new CsvEventLogger(target, ShortestExitPath);
+            return sessionLogger;
+        }
+
+        private void LateUpdate()
+        {
+            sessionLogger?.SampleFrame();
+        }
+
+        private static float ShortestExitPath(Vector3 origin)
+        {
+            var building = UnityEngine.Object.FindObjectOfType<EvacAI.M1Simulation.BuildingController>();
+            UnityEngine.AI.NavMeshHit from;
+            if (building == null || !UnityEngine.AI.NavMesh.SamplePosition(
+                origin, out from, 2.5f, UnityEngine.AI.NavMesh.AllAreas)) return -1f;
+
+            float best = float.PositiveInfinity;
+            var path = new UnityEngine.AI.NavMeshPath();
+            foreach (var exit in building.Exits)
+            {
+                if (exit == null || !exit.isActiveAndEnabled) continue;
+                UnityEngine.AI.NavMeshHit to;
+                if (!UnityEngine.AI.NavMesh.SamplePosition(exit.Position, out to, 1.5f,
+                    UnityEngine.AI.NavMesh.AllAreas)) continue;
+                if (!UnityEngine.AI.NavMesh.CalculatePath(from.position, to.position,
+                    UnityEngine.AI.NavMesh.AllAreas, path) ||
+                    path.status != UnityEngine.AI.NavMeshPathStatus.PathComplete) continue;
+                var corners = path.corners;
+                float length = 0;
+                for (int i = 1; i < corners.Length; i++)
+                {
+                    var delta = corners[i] - corners[i - 1];
+                    delta.y = 0;
+                    length += delta.magnitude;
+                }
+                if (corners.Length > 0) best = Mathf.Min(best, length);
+            }
+            return float.IsInfinity(best) ? -1f : best;
+        }
 
         private FacadeService Service
         {
@@ -60,7 +107,7 @@ namespace EvacAI.Facade
                 new ScenarioRepository(),
                 sim,
                 new SceneSessionEnvironment(obstacleSlots),
-                () => new CsvEventLogger());
+                CreateSessionLogger);
         }
 
         // ------------------------------------------------------------
