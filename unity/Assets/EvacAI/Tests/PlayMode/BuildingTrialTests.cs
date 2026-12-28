@@ -130,6 +130,9 @@ public class BuildingTrialTests
         Assert.True(map.Clear(pos,south));
         Assert.True(map.Clear(south,new Vector3(6,0,0)));
         Assert.True(map.Clear(north,new Vector3(24,0,20)));
+        Assert.IsNull(map.ExitAt(pos));
+        Assert.AreEqual("EXIT-A",map.ExitAt(new Vector3(.4f,0,10)).ExitId);
+        Assert.AreEqual("EXIT-C",map.ExitAt(new Vector3(6,0,.4f)).ExitId);
         Assert.AreEqual("EXIT-B",map.ExitAt(new Vector3(24,0,19.6f)).ExitId);
         var distance=FloorRoutes.Shortest(b,pos);
         Assert.That(distance,Is.InRange(12f,16f));

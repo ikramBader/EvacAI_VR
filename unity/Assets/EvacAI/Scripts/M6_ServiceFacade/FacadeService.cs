@@ -158,6 +158,18 @@ namespace EvacAI.Facade
         // Scenarios (IF-2, FR-10, FR-11, FR-46, FR-47)
         // ------------------------------------------------------------
 
+        public FacadeResult<Core.Scenario> GetScenario(string id)
+        {
+            var denied = Require(Permission.LoadScenario);
+            if (denied != null) return Fail<Core.Scenario>(denied);
+            try
+            {
+                return FacadeResult<Core.Scenario>.Success(
+                    _repository.LoadScenario(id, _environment.ObstacleSlotIds));
+            }
+            catch (Exception ex) { return Fail<Core.Scenario>(ErrorMapper.Map(ex)); }
+        }
+
         public FacadeResult<IReadOnlyList<string>> ListScenarios()
         {
             FacadeResult denied = Require(Permission.LoadScenario);

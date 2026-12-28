@@ -72,6 +72,32 @@ namespace EvacAI.Tests.EditMode
         }
 
         [Test]
+        public void Router_ProtectsRecordsAndListsCommittedExports()
+        {
+            _service.Records = new SessionRecordRepository(_sessions);
+            WriteSession("s1");
+            const string body = "{\"format\":\"CSV\",\"sessionIds\":[\"s1\"]}";
+            Assert.AreEqual(EvacAI.Core.UserRole.Participant,
+                Router.Dispatch(_service, "GET", "/api/v1/auth/session", null).Data);
+            foreach (var route in new[] { "session-records", "session-records/s1", "exports", "scenarios/drill_01" })
+                Assert.AreEqual(FacadeStatus.Forbidden,
+                    Router.Dispatch(_service, "GET", "/api/v1/" + route, null).Status, route);
+            Assert.AreEqual(FacadeStatus.Forbidden,
+                Router.Dispatch(_service, "POST", "/api/v1/exports", body).Status);
+            LoginResearcher();
+            var filtered = Router.Dispatch(_service, "GET",
+                "/api/v1/session-records?scenarioId=other&limit=1", null);
+            Assert.AreEqual(0, ((SessionRecordPage)filtered.Data).Items.Count);
+            Assert.True(Router.Dispatch(_service, "GET", "/api/v1/session-records", null).IsSuccess);
+            var details = Router.Dispatch(_service, "GET", "/api/v1/session-records/s1", null);
+            Assert.True(details.IsSuccess);
+            Assert.AreEqual(64, details.ETag.Length);
+            Assert.True(Router.Dispatch(_service, "POST", "/api/v1/exports", body).IsSuccess);
+            var list = Router.Dispatch(_service, "GET", "/api/v1/exports", null);
+            Assert.AreEqual(1, ((System.Collections.Generic.IReadOnlyList<ExportManifest>)list.Data).Count);
+        }
+
+        [Test]
         public void Participant_CannotExport_Returns403()
         {
             WriteSession("s1");

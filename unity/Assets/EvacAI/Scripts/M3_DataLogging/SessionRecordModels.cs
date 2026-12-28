@@ -100,6 +100,8 @@ namespace EvacAI.DataLogging
     {
         public string Id { get; }
 
+        public string Checksum => SessionRecordRepository.Sha256Hex(Bytes);
+
         /// <summary>The exact bytes of the .json file.</summary>
         public byte[] Bytes { get; }
 
@@ -124,6 +126,8 @@ namespace EvacAI.DataLogging
     /// <summary>Read-only access to saved session records.</summary>
     public interface ISessionRecordRepository
     {
+        LoadedSessionRecord LoadVerified(string id);
+
         /// <summary>
         /// Lists saved records, newest first. Researcher only.
         /// </summary>

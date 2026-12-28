@@ -74,6 +74,22 @@ namespace EvacAI.DataLogging
                 ?? throw new ArgumentNullException(nameof(utcNow));
         }
 
+        public IReadOnlyList<ExportManifest> ListExports()
+        {
+            var items = new List<ExportManifest>();
+            if (!Directory.Exists(_exportsDirectory)) return items;
+            foreach (string folder in Directory.GetDirectories(_exportsDirectory, "exp-*"))
+            {
+                string file = Path.Combine(folder, ManifestFileName);
+                if (!File.Exists(file)) continue;
+                var manifest = JsonUtility.FromJson<ExportManifest>(File.ReadAllText(file));
+                if (manifest != null && manifest.exportId == Path.GetFileName(folder))
+                    items.Add(manifest);
+            }
+            items.Sort((a, b) => string.CompareOrdinal(b.createdAt, a.createdAt));
+            return items;
+        }
+
         public ExportResult Export(
             ExportFormat format,
             IReadOnlyList<string> sessionIds,

@@ -389,6 +389,21 @@ namespace EvacAI.Tests.EditMode
         // ---------------- scenarios (FR-10, 11, 46, 47) ----------------
 
         [Test]
+        public void Router_PatchingOnlyCuePreservesTimeAndObstacles()
+        {
+            LoginResearcher();
+            var original = _service.CreateScenario(NewScenario()).Value;
+            const string path = "/api/v1/scenarios/drill_01";
+            Assert.True(Router.Dispatch(_service, "PATCH", path,
+                "{\"informationCue\":\"Exit A blocked\"}").IsSuccess);
+            var updated = (EvacAI.Core.Scenario)Router.Dispatch(_service, "GET", path, null).Data;
+            Assert.AreEqual("Exit A blocked", updated.informationCue);
+            Assert.AreEqual(2, updated.revision);
+            Assert.AreEqual(original.timeLimitSec, updated.timeLimitSec);
+            CollectionAssert.AreEqual(original.enabledObstacles, updated.enabledObstacles);
+        }
+
+        [Test]
         public void Researcher_CreateConfigureSelect_Works()
         {
             LoginResearcher();

@@ -11,6 +11,14 @@ namespace EvacAI.Facade
     /// </summary>
     public sealed partial class FacadeService
     {
+        public FacadeResult<LoadedSessionRecord> GetRecord(string id)
+        {
+            var denied = Require(Permission.ExportData);
+            if (denied != null) return Fail<LoadedSessionRecord>(denied);
+            try { return FacadeResult<LoadedSessionRecord>.Success(Records.LoadVerified(id)); }
+            catch (Exception ex) { return Fail<LoadedSessionRecord>(ErrorMapper.Map(ex)); }
+        }
+
         private ISessionRecordRepository _records;
 
         /// <summary>

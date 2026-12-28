@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using EvacAI.DataLogging;
 using UnityEngine;
 
 namespace EvacAI.Facade
@@ -11,6 +12,7 @@ namespace EvacAI.Facade
         public string Message;
         public int RetryAfterSec;
         public string Allow;
+        public string ETag;
         public object Data;
 
         public bool IsSuccess
@@ -56,6 +58,21 @@ namespace EvacAI.Facade
         private const string Prefix = "/api/v1";
 
         [Serializable]
+        private class PatchBody
+        {
+            public string[] enabledObstacles;
+            public string informationCue;
+            public int timeLimitSec = int.MinValue;
+        }
+
+        [Serializable]
+        private class ExportBody
+        {
+            public string format;
+            public string[] sessionIds;
+        }
+
+        [Serializable]
         private class PinBody
         {
             public string pin;
@@ -88,6 +105,7 @@ namespace EvacAI.Facade
             method = method.ToUpperInvariant();
 
             int q = path.IndexOf('?');
+            string query = q < 0 ? "" : path.Substring(q + 1);
             if (q >= 0)
                 path = path.Substring(0, q);
 
@@ -109,6 +127,10 @@ namespace EvacAI.Facade
                         if (!TryParse(body, out pin))
                             return Malformed();
                         return Wrap(service.Login(pin.pin));
+
+                    case "/auth/session":
+                        if (method != "GET") return NotAllowed("GET");
+                        return Wrap(FacadeResult<Core.UserRole>.Success(service.CurrentRole));
 
                     case "/auth/logout":
                         if (method != "POST")
@@ -164,12 +186,35 @@ namespace EvacAI.Facade
                     case "/session-records":
                         if (method != "GET")
                             return NotAllowed("GET");
-                        return NotFound("Not implemented yet (EV-22).");
+                        return RecordPage(service, query);
 
                     case "/exports":
                         if (method != "GET" && method != "POST")
                             return NotAllowed("GET, POST");
-                        return NotFound("Not implemented yet (EV-21).");
+                        if (method == "GET") return Wrap(service.ListExports());
+                        ExportBody request;
+                        if (!TryParse(body, out request)) return Malformed();
+                        bool csv = string.Equals(request.format, "CSV", StringComparison.OrdinalIgnoreCase);
+                        if (!csv && !string.Equals(request.format, "JSON", StringComparison.OrdinalIgnoreCase))
+                            return Malformed();
+                        return Wrap(service.ExportSessions(csv ? ExportFormat.Csv : ExportFormat.Json,
+                            request.sessionIds));
+                }
+
+                if (route.StartsWith("/scenarios/", StringComparison.Ordinal))
+                {
+                    string id = route.Substring("/scenarios/".Length);
+                    if (method == "GET") return Wrap(service.GetScenario(id));
+                    if (method != "PATCH") return NotAllowed("GET, PATCH");
+                    if (string.IsNullOrWhiteSpace(body)) return Malformed();
+                    var patch = new PatchBody();
+                    try { JsonUtility.FromJsonOverwrite(body, patch); }
+                    catch (ArgumentException) { return Malformed(); }
+                    int? seconds = patch.timeLimitSec == int.MinValue ? (int?)null : patch.timeLimitSec;
+                    if (seconds == null && patch.enabledObstacles == null && patch.informationCue == null)
+                        return Malformed();
+                    return Wrap(service.ConfigureScenario(id, patch.enabledObstacles,
+                        patch.informationCue, seconds));
                 }
 
                 // Saved records are immutable (BR-04, FR-27).
@@ -178,7 +223,14 @@ namespace EvacAI.Facade
                 {
                     if (method != "GET")
                         return NotAllowed("GET");
-                    return NotFound("Not implemented yet (EV-22).");
+                    var record = service.GetRecord(route.Substring("/session-records/".Length));
+                    var response = Wrap(record);
+                    if (record.IsSuccess)
+                    {
+                        response.Data = record.Value.Data;
+                        response.ETag = record.Value.Checksum;
+                    }
+                    return response;
                 }
 
                 return NotFound("Unknown path.");
@@ -187,6 +239,29 @@ namespace EvacAI.Facade
             {
                 return Wrap(ErrorMapper.Map(ex));
             }
+        }
+
+        private static RouterResponse RecordPage(FacadeService service, string query)
+        {
+            string scenario = null, cursor = null;
+            int limit = SessionRecordRepository.DefaultLimit;
+            foreach (string pair in query.Split('&'))
+            {
+                if (pair.Length == 0) continue;
+                int separator = pair.IndexOf('=');
+                if (separator < 1) return Malformed();
+                string value = Uri.UnescapeDataString(pair.Substring(separator + 1));
+                switch (pair.Substring(0, separator))
+                {
+                    case "scenarioId": scenario = value; break;
+                    case "cursor": cursor = value; break;
+                    case "limit":
+                        if (!int.TryParse(value, out limit)) return Malformed();
+                        break;
+                    default: return Malformed();
+                }
+            }
+            return Wrap(service.ListSessionRecords(scenario, limit, cursor));
         }
 
         public static string CodeName(FacadeErrorCode code)

@@ -42,6 +42,8 @@ namespace EvacAI.DataLogging
 
     public interface IExportService
     {
+        IReadOnlyList<ExportManifest> ListExports();
+
         /// <summary>
         /// Copies saved session records into a new export folder
         /// (FR-48). Researcher only.

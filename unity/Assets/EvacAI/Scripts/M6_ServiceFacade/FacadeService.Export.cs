@@ -12,6 +12,14 @@ namespace EvacAI.Facade
     /// </summary>
     public sealed partial class FacadeService
     {
+        public FacadeResult<IReadOnlyList<ExportManifest>> ListExports()
+        {
+            var denied = Require(Permission.ExportData);
+            if (denied != null) return Fail<IReadOnlyList<ExportManifest>>(denied);
+            try { return FacadeResult<IReadOnlyList<ExportManifest>>.Success(Exporter.ListExports()); }
+            catch (Exception ex) { return Fail<IReadOnlyList<ExportManifest>>(ErrorMapper.Map(ex)); }
+        }
+
         private IExportService _exporter;
 
         /// <summary>
