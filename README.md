@@ -56,3 +56,7 @@ Copy the CSV files from the headset (`persistentDataPath/Sessions`, e.g. via `ad
 ## Contributing
 
 See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md). License: MIT.
+
+## Integrated evacuation trial
+
+See the [EV-40 setup, controls and verification matrix](docs/modules/M3-data-logging.md).
