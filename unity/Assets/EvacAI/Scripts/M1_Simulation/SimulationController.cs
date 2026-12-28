@@ -17,6 +17,16 @@ namespace EvacAI.Simulation
         private ScenarioData _scenario;
         private float _startTime;
         private int _evacuated;
+        public float Elapsed => Mathf.Min(Time.time-_startTime,_scenario.TimeLimitSeconds);
+        public bool ReachExit(string id)
+        {
+            if (!IsRunning || string.IsNullOrEmpty(id)) return false;
+            if (Elapsed >= _scenario.TimeLimitSeconds) { Stop(); return false; }
+            IsRunning=false;
+            Emit(EventType.ExitReached,"participant",id);
+            Emit(EventType.SessionEnd,"system","Completed");
+            return true;
+        }
 
         public void Run(ScenarioData scenario)
         {
@@ -24,8 +34,8 @@ namespace EvacAI.Simulation
             _startTime = Time.time;
             _evacuated = 0;
             IsRunning = true;
-            spawner.Spawn(scenario.AgentCount, OnAgentExited);
-            hazards.Schedule(scenario.Hazards, Emit);
+            if (spawner != null) spawner.Spawn(scenario.AgentCount, OnAgentExited);
+            if (hazards != null) hazards.Schedule(scenario.Hazards, Emit);
             Emit(EventType.SessionStart, "system", scenario.Id);
         }
 
@@ -53,10 +63,10 @@ namespace EvacAI.Simulation
         {
             _evacuated++;
             Emit(EventType.ExitReached, agentId, exitId);
-            if (_evacuated >= _scenario.AgentCount) Stop();
+            // Only the participant or timer can finish the trial.
         }
 
-        private void Emit(EventType type, string actor, string payload) => Emit(new LogEvent(Time.time - _startTime, type, actor, payload));
+        private void Emit(EventType type, string actor, string payload) => Emit(new LogEvent(Elapsed, type, actor, payload));
         private void Emit(LogEvent e) => OnEvent?.Invoke(e);
     }
 }

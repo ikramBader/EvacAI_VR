@@ -336,7 +336,7 @@ namespace EvacAI.DataLogging
             return record;
         }
 
-        private static string Sha256Hex(byte[] bytes)
+        internal static string Sha256Hex(byte[] bytes)
         {
             using (SHA256 sha = SHA256.Create())
             {

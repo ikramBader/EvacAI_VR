@@ -10,6 +10,7 @@ namespace EvacAI.Simulation
         [SerializeField]
         private GameObject obstacle;
 
+        public void Bind(string id, GameObject item) { slotId=id; obstacle=item; }
         public string SlotId => slotId;
 
         public void SetEnabled(bool enabled)

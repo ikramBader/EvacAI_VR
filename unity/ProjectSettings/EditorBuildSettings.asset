@@ -4,6 +4,9 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/EvacAI/Scenes/Building_SingleFloor.unity
+    guid: 8fc1902adc37ebf46aed440a70db9904
   m_configObjects:
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 3cea34bdd3e197546ad066e3d0e1bc95, type: 2}

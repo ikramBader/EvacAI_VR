@@ -23,7 +23,7 @@ namespace EvacAI.Facade
         private const string ResearcherUser = "researcher";
 
         private readonly IAuthService _auth;
-        private readonly ScenarioRepository _repository;
+        private readonly IScenarioRepository _repository;
         private readonly ActiveScenarioStore _activeStore;
         private readonly ISimulation _simulation;
         private readonly ISessionEnvironment _environment;
@@ -35,7 +35,7 @@ namespace EvacAI.Facade
 
         public FacadeService(
             IAuthService auth,
-            ScenarioRepository repository,
+            IScenarioRepository repository,
             ISimulation simulation,
             ISessionEnvironment environment,
             Func<IEventLogger> loggerFactory)
@@ -138,6 +138,7 @@ namespace EvacAI.Facade
 
         public FacadeResult Logout()
         {
+            _last = null;
             _auth.Logout();
             _user = GuestUser;
 
@@ -359,6 +360,7 @@ namespace EvacAI.Facade
                         "No scenario is selected.");
                 }
 
+                _last = null;
                 _environment.ApplyScenario(scenario);
 
                 logger = _loggerFactory();
@@ -431,6 +433,7 @@ namespace EvacAI.Facade
         /// Read-only summary of the session that just ended (FR-31,
         /// FR-32). Returns 409 while a session is still running.
         /// </summary>
+        public void ClearSummary() { _last=null; }
         public FacadeResult<SessionSummary> GetLastSummary()
         {
             FacadeResult denied = Require(Permission.ViewSummary);

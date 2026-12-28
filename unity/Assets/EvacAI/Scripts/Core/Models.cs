@@ -44,6 +44,9 @@ namespace EvacAI.Core
         public string SessionId;
         public string ScenarioId;
         public float DurationSeconds;
+        public string ExitReached, Outcome, Route;
+        public float Efficiency = -1, Distance;
+        public bool Saved;
         public int AgentsTotal;
         public int AgentsEvacuated;
         public float EvacuationRate => AgentsTotal == 0 ? 0f : (float)AgentsEvacuated / AgentsTotal;

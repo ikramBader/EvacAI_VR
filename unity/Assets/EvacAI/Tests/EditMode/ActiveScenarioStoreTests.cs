@@ -8,6 +8,26 @@ namespace EvacAI.Tests.EditMode
 {
     public class ActiveScenarioStoreTests
     {
+        private sealed class MemoryReader : IScenarioReader
+        {
+            public System.Collections.Generic.IReadOnlyList<string> ListScenarioIds() => new[] { "memory" };
+
+            public Core.Scenario LoadScenario(string id,
+                System.Collections.Generic.IEnumerable<string> slots)
+                => new Core.Scenario { scenarioId = id, timeLimitSec = 30 };
+        }
+
+        [Test]
+        public void SelectionUsesOnlyReaderAndKeepsAuthorization()
+        {
+            var store = new ActiveScenarioStore(new MemoryReader(), _simulation);
+            Assert.Throws<UnauthorizedAccessException>(() => store.Select("memory", _slots, null));
+            Assert.IsNull(store.ActiveScenarioId);
+            CollectionAssert.AreEqual(new[] { "memory" }, store.ListScenarios(_auth));
+            store.Select("memory", _slots, _auth);
+            Assert.AreEqual("memory", store.GetActiveScenario(_slots).scenarioId);
+        }
+
         private string _directory;
 
         private ScenarioRepository _repository;

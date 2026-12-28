@@ -7,6 +7,16 @@ public class AuthTests
 {
     private const int TestIterations = 1000;
 
+    [Test]
+    public void ExistingManagedPinRemainsCompatible()
+    {
+        var verifier = new PinVerifier();
+        var salt = verifier.GenerateSalt();
+        using(var previous = new System.Security.Cryptography.Rfc2898DeriveBytes(
+            "012345",salt,TestIterations,System.Security.Cryptography.HashAlgorithmName.SHA256))
+            Assert.True(verifier.VerifyPin("012345",salt,TestIterations,previous.GetBytes(32)));
+    }
+
     // PIN Verification
 
     [Test]
