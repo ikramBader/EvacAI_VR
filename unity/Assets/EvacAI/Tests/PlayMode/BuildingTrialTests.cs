@@ -97,6 +97,13 @@ public class BuildingTrialTests
         yield return null;
         var b=Object.FindObjectOfType<BuildingController>();
         Assert.IsTrue(b.Validate().IsValid);
+        var campus=b.transform.Find("Campus • Level 01");
+        Assert.NotNull(campus);
+        Assert.AreEqual(0,campus.GetComponentsInChildren<Collider>().Length);
+        Assert.IsTrue(campus.GetComponent<MeshRenderer>().sharedMaterial.shader.isSupported);
+        var labels=campus.GetComponentsInChildren<TextMesh>();
+        foreach(var exit in b.Exits)
+            Assert.IsTrue(System.Array.Exists(labels,t=>t.text==exit.ExitId),exit.ExitId);
         var sim=Object.FindObjectOfType<SimulationController>();
         Assert.NotNull(sim);
         var map=new FloorRoutes(b);

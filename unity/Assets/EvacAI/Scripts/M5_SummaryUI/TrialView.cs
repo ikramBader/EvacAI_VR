@@ -57,6 +57,7 @@ namespace EvacAI.SummaryUI
             eye.SetParent(feet,false);
             eye.localPosition=Vector3.up*1.6f;
             eye.localRotation=Quaternion.identity;
+            gameObject.AddComponent<CampusInterior>().Install(building);
             TrialSceneSetup.BindObstacles(building);
             simulation=gameObject.AddComponent<SimulationController>();
             api=gameObject.AddComponent<EvacAIFacade>();
@@ -181,31 +182,36 @@ namespace EvacAI.SummaryUI
             message="";
         }
 
+        CampusPanel desktopPanel;
+        void OnDestroy() => desktopPanel?.Dispose();
+
         void OnGUI()
         {
             if(!api || running || XRSettings.isDeviceActive) return;
-            GUILayout.BeginArea(new Rect(18,18,Mathf.Min(465,Screen.width-36),Screen.height-36),GUI.skin.box);
+            if(desktopPanel==null) desktopPanel=new CampusPanel();
+            desktopPanel.Begin(summary!=null?"Session results":api.IsResearcherAuthenticated?
+                "Researcher workspace":ReadyForGuest?"Ready to evacuate":"Evacuation training",
+                api.IsResearcherAuthenticated || summary!=null);
             scroll=GUILayout.BeginScrollView(scroll);
-            GUILayout.Label("EVACAI   /   SINGLE FLOOR");
             if(summary!=null)
             {
-                GUILayout.Label(TrialSummaryText.Format(summary,false));
-                if(GUILayout.Button("Finish and clear summary")) Dismiss();
+                GUILayout.Label(TrialSummaryText.Format(summary,false),desktopPanel.label);
+                if(GUILayout.Button("Finish and clear summary",desktopPanel.primary)) Dismiss();
             }
             else if(!api.IsResearcherAuthenticated)
             {
-                GUILayout.Label("Click the floor to teleport. Turn with A / D. Reach an exit.");
+                GUILayout.Label("Click the floor to move. Turn with A or D and reach a marked exit.",desktopPanel.label);
                 if(ReadyForGuest)
                 {
-                    if(GUILayout.Button("Start as guest")) Begin();
+                    if(GUILayout.Button("Start as guest",desktopPanel.primary)) Begin();
                 }
-                else GUILayout.Label("Waiting for a researcher to select a scenario.");
+                else GUILayout.Label("Waiting for a researcher to select a scenario.",desktopPanel.label);
 #if UNITY_EDITOR
                 if(!api.HasEditorPin)
                 {
                     GUILayout.Space(12);
-                    GUILayout.Label("First use on this computer • Set a researcher PIN (6–12 digits).");
-                    if(GUILayout.Button("Open PIN setup"))
+                    GUILayout.Label("First use on this computer • Set a researcher PIN (6–12 digits).",desktopPanel.label);
+                    if(GUILayout.Button("Open PIN setup",desktopPanel.primary))
                         api.OpenEditorPinSetup();
                     GUILayout.EndScrollView();
                     GUILayout.EndArea();
@@ -213,44 +219,45 @@ namespace EvacAI.SummaryUI
                 }
 #endif
                 GUILayout.Space(16);
-                GUILayout.Label("Researcher PIN");
-                pin=GUILayout.PasswordField(pin,'*',12);
-                if(GUILayout.Button("Unlock researcher tools"))
+                GUILayout.Label("Researcher PIN",desktopPanel.label);
+                pin=GUILayout.PasswordField(pin,'*',12,desktopPanel.field);
+                if(GUILayout.Button("Unlock researcher tools",desktopPanel.button))
                 {
                     var r=api.Login(pin);
                     pin="";
                     savedIds=r.IsSuccess?api.GetScenarios():null;
                     message=r.IsSuccess?"":r.Message;
                 }
-                if(api.LockoutRemainingSeconds>0) GUILayout.Label($"Locked for {api.LockoutRemainingSeconds} s");
+                if(api.LockoutRemainingSeconds>0) GUILayout.Label($"Locked for {api.LockoutRemainingSeconds} s",desktopPanel.label);
             }
             else Tools();
-            GUILayout.Label(message);
+            if(!string.IsNullOrEmpty(message)) GUILayout.Label(message,desktopPanel.tag);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
 
         void Tools()
         {
-            if(GUILayout.Button(api.HasSelectedScenario ? "Log out and hand over to participant" : "Log out"))
+            if(GUILayout.Button(api.HasSelectedScenario ? "Log out and hand over to participant" : "Log out",desktopPanel.button))
             {
                 api.Logout(); page=null; cursor=null; message=""; pin="";
                 savedIds=null; scroll=Vector2.zero; return;
             }
-            GUILayout.Label("Saved scenarios");
+            GUILayout.Label("SAVED SCENARIOS",desktopPanel.tag);
             if(!api.HasSelectedScenario)
-                GUILayout.Label("Select a saved scenario before handing over to a guest.");
+                GUILayout.Label("Select a saved scenario before handing over to a guest.",desktopPanel.label);
             if(savedIds==null || savedIds.Count==0)
-                GUILayout.Label("Create a scenario below, then select it for the next guest.");
+                GUILayout.Label("Create a scenario below, then select it for the next guest.",desktopPanel.label);
             else foreach(var name in savedIds)
-                if(GUILayout.Button("Select  /  "+name)) { id=name; SelectForGuest(); }
+                if(GUILayout.Button("Select  /  "+name,desktopPanel.button)) { id=name; SelectForGuest(); }
             GUILayout.Space(12);
-            GUILayout.Label("Scenario ID");
-            id=GUILayout.TextField(id,64);
-            GUILayout.Label("Information cue");
-            cue=GUILayout.TextField(cue,120);
-            GUILayout.Label("Time limit in seconds");
-            seconds=GUILayout.TextField(seconds,6);
+            GUILayout.Label("SCENARIO DETAILS",desktopPanel.tag);
+            GUILayout.Label("Scenario ID",desktopPanel.label);
+            id=GUILayout.TextField(id,64,desktopPanel.field);
+            GUILayout.Label("Information cue",desktopPanel.label);
+            cue=GUILayout.TextField(cue,120,desktopPanel.field);
+            GUILayout.Label("Time limit in seconds",desktopPanel.label);
+            seconds=GUILayout.TextField(seconds,6,desktopPanel.field);
             foreach(var slot in building.ObstacleSlots)
             {
                 bool old=obstacles.Contains(slot.name);
@@ -261,38 +268,38 @@ namespace EvacAI.SummaryUI
             }
             if(int.TryParse(seconds,out int n) && n>0)
             {
-                if(GUILayout.Button("Create scenario"))
+                if(GUILayout.Button("Create scenario",desktopPanel.primary))
                 {
                     var created=api.CreateScenario(new Core.Scenario {scenarioId=id,timeLimitSec=n,
                         informationCue=cue,enabledObstacles=obstacles.ToArray()});
                     Report(created);
                     if(created.IsSuccess) { savedIds=api.GetScenarios(); message="Created. Select it before handover."; }
                 }
-                if(GUILayout.Button("Update existing scenario"))
+                if(GUILayout.Button("Update existing scenario",desktopPanel.button))
                 {
                     var updated=api.ConfigureScenario(id,obstacles.ToArray(),cue,n);
                     message=updated.IsSuccess?"Saved changes to "+id:updated.Message;
                 }
             }
-            else GUILayout.Label("Enter a positive whole number of seconds.");
-            if(GUILayout.Button("Select scenario for next guest"))
+            else GUILayout.Label("Enter a positive whole number of seconds.",desktopPanel.label);
+            if(GUILayout.Button("Select scenario for next guest",desktopPanel.primary))
                 SelectForGuest();
-            if(GUILayout.Button("Refresh list")) savedIds=api.GetScenarios();
-            if(GUILayout.Button("Show saved records")) Load(null);
+            if(GUILayout.Button("Refresh list",desktopPanel.button)) savedIds=api.GetScenarios();
+            if(GUILayout.Button("Show saved records",desktopPanel.button)) Load(null);
             if(page==null) return;
             foreach(var r in page.Items)
             {
-                GUILayout.Label($"{r.Timestamp}   {r.ScenarioId}   {r.Outcome}   {r.Integrity}");
+                GUILayout.Label($"{r.Timestamp}   {r.ScenarioId}   {r.Outcome}   {r.Integrity}",desktopPanel.label);
                 GUILayout.BeginHorizontal();
                 foreach(ExportFormat format in Enum.GetValues(typeof(ExportFormat)))
-                    if(r.CanExport && GUILayout.Button("Export "+format))
+                    if(r.CanExport && GUILayout.Button("Export "+format,desktopPanel.button))
                     {
                         var result=api.ExportSessionData(format,new[]{r.SessionId});
                         message=result.IsSuccess?result.Value.Directory:result.Message;
                     }
                 GUILayout.EndHorizontal();
             }
-            if(!string.IsNullOrEmpty(cursor) && GUILayout.Button("Next page")) Load(cursor);
+            if(!string.IsNullOrEmpty(cursor) && GUILayout.Button("Next page",desktopPanel.button)) Load(cursor);
         }
 
         void SelectForGuest()

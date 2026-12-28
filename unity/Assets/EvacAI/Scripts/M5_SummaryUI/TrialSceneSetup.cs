@@ -31,20 +31,12 @@ namespace EvacAI.SummaryUI
             alarm.clip=AudioClip.Create("Evacuation alert",samples.Length,1,44100,false);
             alarm.clip.SetData(samples,0);
             hud=Label(eye,new Vector3(0,.26f,1.5f),.028f);
-            foreach(var e in building.Exits)
-            {
-                if(!e) continue;
-                if(e.ExitSign) foreach(var text in e.ExitSign.GetComponentsInChildren<TMPro.TMP_Text>()) text.enabled=false;
-                var sign=Label(e.transform,Vector3.zero,.13f);
-                sign.transform.position=e.Position+Vector3.up*2.15f+(building.StartPosition-e.Position).normalized*.28f;
-                var outward=e.Position-building.StartPosition;
-                outward.y=0;
-                sign.transform.rotation=Quaternion.LookRotation(outward);
-                sign.text=e.ExitId;
-            }
+            foreach(var exit in building.Exits)
+                if(exit && exit.ExitSign)
+                    foreach(var r in exit.ExitSign.GetComponentsInChildren<Renderer>()) r.enabled=false;
         }
 
-        static TextMesh Label(Transform parent,Vector3 local,float size)
+        internal static TextMesh Label(Transform parent,Vector3 local,float size)
         {
             var t=new GameObject("EvacAI label").AddComponent<TextMesh>();
             t.transform.SetParent(parent,false);
