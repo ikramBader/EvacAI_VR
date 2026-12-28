@@ -60,6 +60,14 @@ public class BuildingTrialTests
         Assert.False(trial.ReadyForGuest);
         var participant=Camera.main.transform.parent;
         Vector3 spawn=participant.position;
+        Assert.False(trial.StepFromStick(Vector2.up, Vector3.forward));
+        Assert.False(trial.StepFromStick(Vector2.zero, Vector3.forward));
+        Assert.True(trial.StepFromStick(Vector2.up, Vector3.forward + Vector3.down));
+        Assert.Less(Vector3.Distance(spawn + Vector3.forward,participant.position),.001f);
+        Assert.False(trial.StepFromStick(Vector2.up, Vector3.forward));
+        Assert.False(trial.StepFromStick(Vector2.zero, Vector3.forward));
+        Assert.True(trial.StepFromStick(Vector2.down, Vector3.forward));
+        Assert.Less(Vector3.Distance(spawn,participant.position),.001f);
         Assert.True(trial.WalkDesktop(1,.1f));
         Assert.AreEqual(spawn.z+.24f,participant.position.z,.001f);
         Assert.True(trial.WalkDesktop(-1,.1f));

@@ -71,6 +71,7 @@ namespace EvacAI.SummaryUI
             var active=api.GetActiveScenario();
             if(!active.IsSuccess) { message="Researcher must select a scenario first."; return false; }
             feet.position=building.StartPosition;
+            stepHeld=true; // Require neutral after starting.
             yaw=0;
             feet.rotation=Quaternion.identity;
             var result=api.StartSession();
@@ -97,6 +98,20 @@ namespace EvacAI.SummaryUI
             api.ObserveTeleport();
             if(exit) simulation.ReachExit(exit.ExitId);
             return true;
+        }
+
+        bool stepHeld;
+
+        // One short teleport per stick deflection, projected onto the floor.
+        public bool StepFromStick(Vector2 stick, Vector3 gaze)
+        {
+            if (stick.sqrMagnitude < .16f) stepHeld = false;
+            if (!running || stepHeld || Mathf.Abs(stick.y) < .7f ||
+                Mathf.Abs(stick.x) >= Mathf.Abs(stick.y)) return false;
+            stepHeld = true;
+            var forward = Vector3.ProjectOnPlane(gaze, Vector3.up);
+            if (forward.sqrMagnitude < .01f) forward = feet.forward;
+            return Teleport(feet.position + forward.normalized * Mathf.Sign(stick.y));
         }
 
         // Desktop only. Reuse the validated movement path and distance logging.
@@ -137,7 +152,7 @@ namespace EvacAI.SummaryUI
                 }
                 if(!XRSettings.isDeviceActive) { hud.text=""; return; }
                 if(!running) hud.text=summary!=null?TrialSummaryText.Format(summary,true):
-                    api.IsResearcherAuthenticated?"Researcher setup":message+"\nEVACAI CAMPUS  "+Application.version+"\nA: researcher | Trigger: start\nAim at floor and trigger to move\nTurn with right stick • Reach an EXIT";
+                    api.IsResearcherAuthenticated?"Researcher setup":message+"\nEVACAI CAMPUS  "+Application.version+"\nA: researcher | Trigger: start\nLeft stick: step forward / back\nRight: aim + trigger / stick to turn";
                 return;
             }
             hand.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 axis);
@@ -157,6 +172,9 @@ namespace EvacAI.SummaryUI
                 }
                 return;
             }
+            var left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            if (!press && left.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 stick) &&
+                StepFromStick(stick, eye.forward)) return;
             hud.text=(Time.time-began<4?"EMERGENCY • Evacuate now\n":"")+
                 Wrap(selected.informationCue)+"\n"+Mathf.CeilToInt(selected.timeLimitSec-simulation.Elapsed)+" s";
             if(XRSettings.isDeviceActive && hand.TryGetFeatureValue(CommonUsages.devicePosition,out Vector3 pos) &&
