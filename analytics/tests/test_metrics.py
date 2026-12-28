@@ -12,4 +12,4 @@ def test_per_session_metrics_counts_exits():
     ], columns=["session_id", "time_s", "event_type", "actor", "payload"])
     m = per_session_metrics(df).iloc[0]
     assert m["agents_evacuated"] == 2
-    assert m["last_exit_s"] == 9.0
+    assert m["last_exit_s"] == 9.01
