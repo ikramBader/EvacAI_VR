@@ -45,6 +45,16 @@ namespace EvacAI.SummaryUI
             GUILayout.Label(heading,title);
             GUILayout.Space(5);
         }
+        internal void ShowTrial(string cue,int seconds,bool emergency)
+        {
+            float width=Mathf.Min(440,Screen.width-24);
+            float height=label.CalcHeight(new GUIContent(cue),width-28);
+            GUI.DrawTexture(new Rect(12,12,width,73+height),dark);
+            GUI.Label(new Rect(26,19,width-28,22),
+                (emergency?"EMERGENCY  /  EVACUATE NOW":"EVACUATION")+"     "+seconds+" s",tag);
+            GUI.Label(new Rect(26,43,width-28,height),cue,label);
+            GUI.Label(new Rect(26,48+height,width-28,26),"W / S   Move      A / D   Turn      Click   Teleport",label);
+        }
         internal void Dispose()
         {
             foreach(var tex in new[]{dark,blue,hover,accent,bright}) Object.Destroy(tex);

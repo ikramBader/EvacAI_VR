@@ -58,6 +58,18 @@ public class BuildingTrialTests
         Assert.True(trial.ReadyForGuest);
         Assert.True(trial.Begin());
         Assert.False(trial.ReadyForGuest);
+        var participant=Camera.main.transform.parent;
+        Vector3 spawn=participant.position;
+        Assert.True(trial.WalkDesktop(1,.1f));
+        Assert.AreEqual(spawn.z+.24f,participant.position.z,.001f);
+        Assert.True(trial.WalkDesktop(-1,.1f));
+        Assert.Less(Vector3.Distance(spawn,participant.position),.001f);
+        participant.rotation=Quaternion.Euler(0,90,0);
+        for(int i=0;i<25;i++) trial.WalkDesktop(1,.1f);
+        Assert.That(participant.position.x,Is.InRange(19f,19.8f));
+        Assert.False(trial.WalkDesktop(1,.1f));
+        participant.rotation=Quaternion.identity;
+        Assert.True(trial.Teleport(spawn));
         Assert.False(trial.Teleport(new Vector3(23,0,10)));
         Assert.False(trial.Teleport(new Vector3(4,0,5)));
         Assert.True(GameObject.Find("ObstacleSlot_04").transform.GetChild(0).gameObject.activeSelf);
@@ -72,6 +84,7 @@ public class BuildingTrialTests
         Assert.AreSame(summary,typeof(TrialView).GetField("summary",flags).GetValue(trial));
         Debug.Log("EV40 summary ready ms "+timer.ElapsedMilliseconds);
         Assert.False(trial.ReadyForGuest);
+        Assert.False(trial.WalkDesktop(1,.1f));
         Assert.True(summary.Saved);
         Assert.AreEqual("EXIT-B",summary.ExitReached);
         Assert.False(api.ListSessionRecords(null,10,null).IsSuccess);

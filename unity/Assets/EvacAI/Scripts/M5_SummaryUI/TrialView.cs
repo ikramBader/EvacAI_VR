@@ -99,6 +99,16 @@ namespace EvacAI.SummaryUI
             return true;
         }
 
+        // Desktop only. Reuse the validated movement path and distance logging.
+        public bool WalkDesktop(float direction, float deltaSeconds)
+        {
+            if (!running || XRSettings.isDeviceActive || direction == 0 || deltaSeconds <= 0)
+                return false;
+            const float speed = 2.4f;
+            float step = Mathf.Clamp(direction, -1f, 1f) * speed * Mathf.Min(deltaSeconds, .1f);
+            return Teleport(feet.position + feet.forward * step);
+        }
+
         void Update()
         {
             if(running && !simulation.IsRunning)
@@ -135,6 +145,18 @@ namespace EvacAI.SummaryUI
             turnHeld=Mathf.Abs(axis.x)>.45f;
             yaw+=Input.GetAxisRaw("Horizontal")*90*Time.deltaTime;
             feet.rotation=Quaternion.Euler(0,yaw,0);
+            if(!XRSettings.isDeviceActive)
+            {
+                hud.text="";
+                if(Input.GetMouseButtonDown(0)) Aim(Camera.main.ScreenPointToRay(Input.mousePosition));
+                else
+                {
+                    int forward=Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0;
+                    int back=Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0;
+                    WalkDesktop(forward-back,Time.deltaTime);
+                }
+                return;
+            }
             hud.text=(Time.time-began<4?"EMERGENCY • Evacuate now\n":"")+
                 Wrap(selected.informationCue)+"\n"+Mathf.CeilToInt(selected.timeLimitSec-simulation.Elapsed)+" s";
             if(XRSettings.isDeviceActive && hand.TryGetFeatureValue(CommonUsages.devicePosition,out Vector3 pos) &&
@@ -159,7 +181,7 @@ namespace EvacAI.SummaryUI
                     if(press) Teleport(point);
                 }
             }
-            else if(Input.GetMouseButtonDown(0)) Aim(Camera.main.ScreenPointToRay(Input.mousePosition));
+
         }
 
         void Aim(Ray ray)
@@ -187,8 +209,14 @@ namespace EvacAI.SummaryUI
 
         void OnGUI()
         {
-            if(!api || running || XRSettings.isDeviceActive) return;
+            if(!api || XRSettings.isDeviceActive) return;
             if(desktopPanel==null) desktopPanel=new CampusPanel();
+            if(running)
+            {
+                desktopPanel.ShowTrial(selected.informationCue,
+                    Mathf.Max(0,Mathf.CeilToInt(selected.timeLimitSec-simulation.Elapsed)),Time.time-began<4);
+                return;
+            }
             desktopPanel.Begin(summary!=null?"Session results":api.IsResearcherAuthenticated?
                 "Researcher workspace":ReadyForGuest?"Ready to evacuate":"Evacuation training",
                 api.IsResearcherAuthenticated || summary!=null);
@@ -200,7 +228,7 @@ namespace EvacAI.SummaryUI
             }
             else if(!api.IsResearcherAuthenticated)
             {
-                GUILayout.Label("Click the floor to move. Turn with A or D and reach a marked exit.",desktopPanel.label);
+                GUILayout.Label("W / S or Up / Down to move. A / D to turn. Click the floor to teleport.",desktopPanel.label);
                 if(ReadyForGuest)
                 {
                     if(GUILayout.Button("Start as guest",desktopPanel.primary)) Begin();
