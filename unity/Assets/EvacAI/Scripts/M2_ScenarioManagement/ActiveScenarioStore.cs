@@ -7,7 +7,7 @@ namespace EvacAI.Scenario
 {
     public sealed class ActiveScenarioStore
     {
-        private readonly ScenarioRepository _repository;
+        private readonly IScenarioReader _repository;
 
         private readonly ConfigLock _configLock;
 
@@ -18,7 +18,7 @@ namespace EvacAI.Scenario
         }
 
         public ActiveScenarioStore(
-            ScenarioRepository repository,
+            IScenarioReader repository,
             ISimulation simulation)
         {
             _repository = repository

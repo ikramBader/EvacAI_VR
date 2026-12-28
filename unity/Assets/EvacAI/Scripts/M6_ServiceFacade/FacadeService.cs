@@ -23,7 +23,7 @@ namespace EvacAI.Facade
         private const string ResearcherUser = "researcher";
 
         private readonly IAuthService _auth;
-        private readonly ScenarioRepository _repository;
+        private readonly IScenarioRepository _repository;
         private readonly ActiveScenarioStore _activeStore;
         private readonly ISimulation _simulation;
         private readonly ISessionEnvironment _environment;
@@ -35,7 +35,7 @@ namespace EvacAI.Facade
 
         public FacadeService(
             IAuthService auth,
-            ScenarioRepository repository,
+            IScenarioRepository repository,
             ISimulation simulation,
             ISessionEnvironment environment,
             Func<IEventLogger> loggerFactory)

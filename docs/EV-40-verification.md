@@ -70,3 +70,7 @@ E = EditMode coverage, P = PlayMode coverage, A = Python tests or report impleme
 Unity 6000.7.1f1 on Windows in a separate copy with matching EvacAI sources. EditMode passed 154/154. PlayMode passed 2/2 with Direct3D 11. The initial no-graphics PlayMode run failed when the TMP importer requested a graphical view. Python passed 4/4. The repository targets Unity 2022.3.45f1 and still needs validation there.
 
 Quest 2 acceptance remains open. The earlier app reached OpenXR focus but the user saw only the surroundings. Verify device PIN provisioning, visible building, controller navigation, audio, text and full session export before closing EV-40.
+
+## Architecture review
+
+The subsequent Windows run passed 157 EditMode and 2 PlayMode tests with Direct3D 11. The three added tests cover an in-memory scenario reader, guest authorization and both summary layouts. See [UML diagrams and interface review](architecture/EV-40-UML.md).

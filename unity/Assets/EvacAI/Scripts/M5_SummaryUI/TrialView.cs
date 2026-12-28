@@ -57,54 +57,11 @@ namespace EvacAI.SummaryUI
             eye.SetParent(feet,false);
             eye.localPosition=Vector3.up*1.6f;
             eye.localRotation=Quaternion.identity;
-            foreach(var slot in building.ObstacleSlots)
-            {
-                if(!slot || slot.GetComponent<ObstacleSlot>()) continue;
-                var item=GameObject.CreatePrimitive(PrimitiveType.Cube);
-                item.transform.SetParent(slot,false);
-                item.transform.localPosition=Vector3.up*.7f;
-                item.transform.localScale=new Vector3(1.4f,1.4f,1.4f);
-                item.GetComponent<Renderer>().material.color=new Color(.95f,.34f,.08f);
-                item.SetActive(false);
-                slot.gameObject.AddComponent<ObstacleSlot>().Bind(slot.name,item);
-            }
+            TrialSceneSetup.BindObstacles(building);
             simulation=gameObject.AddComponent<SimulationController>();
             api=gameObject.AddComponent<EvacAIFacade>();
             api.Connect(simulation,feet);
-            alarm=gameObject.AddComponent<AudioSource>();
-            var samples=new float[44100];
-            for(int i=0;i<samples.Length;i++)
-                if(i%14700<10500) samples[i]=.12f*Mathf.Sin(2*Mathf.PI*880*i/44100f);
-            alarm.clip=AudioClip.Create("Evacuation alert",samples.Length,1,44100,false);
-            alarm.clip.SetData(samples,0);
-            hud=Label(eye,new Vector3(0,.26f,1.5f),.028f);
-            foreach(var e in building.Exits)
-            {
-                if(!e) continue;
-                if(e.ExitSign) foreach(var text in e.ExitSign.GetComponentsInChildren<TMPro.TMP_Text>()) text.enabled=false;
-                var sign=Label(e.transform,Vector3.zero,.13f);
-                sign.transform.position=e.Position+Vector3.up*2.15f+(building.StartPosition-e.Position).normalized*.28f;
-                var outward=e.Position-building.StartPosition;
-                outward.y=0;
-                sign.transform.rotation=Quaternion.LookRotation(outward);
-                sign.text=e.ExitId;
-            }
-        }
-
-        static TextMesh Label(Transform parent,Vector3 local,float size)
-        {
-            var t=new GameObject("EvacAI label").AddComponent<TextMesh>();
-            t.transform.SetParent(parent,false);
-            t.transform.localPosition=local;
-            t.anchor=TextAnchor.MiddleCenter;
-            t.alignment=TextAlignment.Center;
-            t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            t.GetComponent<MeshRenderer>().sharedMaterial=t.font.material;
-            t.richText=false;
-            t.fontSize=64;
-            t.characterSize=size*.17f;
-            t.color=Color.white;
-            return t;
+            TrialSceneSetup.CreateFeedback(gameObject,building,eye,out alarm,out hud);
         }
 
         public bool Begin()
@@ -168,7 +125,7 @@ namespace EvacAI.SummaryUI
                     if(summary!=null) Dismiss(); else Begin();
                 }
                 if(!XRSettings.isDeviceActive) { hud.text=""; return; }
-                if(!running) hud.text=summary!=null?Describe():
+                if(!running) hud.text=summary!=null?TrialSummaryText.Format(summary,true):
                     api.IsResearcherAuthenticated?"Researcher setup":message+"\nA: researcher | Trigger: start\nAim at floor and trigger to move\nTurn with right stick • Reach an EXIT";
                 return;
             }
@@ -217,16 +174,6 @@ namespace EvacAI.SummaryUI
             return text;
         }
 
-        string Describe()
-        {
-            var s=summary;
-            string efficiency=s.Efficiency<0?"N/A":s.Efficiency.ToString("P1");
-            var path=s.Route??"";
-            if(path.Length>64) path=path.Substring(0,28)+" ... "+path.Substring(path.Length-28);
-            return $"{s.Outcome}   {s.ExitReached}\n{s.DurationSeconds:F2} s   {s.Distance:F2} m   Efficiency {efficiency}\n{path}\n"+
-                (s.Saved?"":"Save failed\n")+"Trigger to finish";
-        }
-
         void Dismiss()
         {
             api.ClearSummary();
@@ -242,8 +189,7 @@ namespace EvacAI.SummaryUI
             GUILayout.Label("EVACAI   /   SINGLE FLOOR");
             if(summary!=null)
             {
-                GUILayout.Label(Describe().Replace("Trigger to finish",""));
-                GUILayout.Label(summary.Route);
+                GUILayout.Label(TrialSummaryText.Format(summary,false));
                 if(GUILayout.Button("Finish and clear summary")) Dismiss();
             }
             else if(!api.IsResearcherAuthenticated)
@@ -286,12 +232,14 @@ namespace EvacAI.SummaryUI
 
         void Tools()
         {
-            if(GUILayout.Button("Log out and hand over to participant"))
+            if(GUILayout.Button(api.HasSelectedScenario ? "Log out and hand over to participant" : "Log out"))
             {
                 api.Logout(); page=null; cursor=null; message=""; pin="";
                 savedIds=null; scroll=Vector2.zero; return;
             }
             GUILayout.Label("Saved scenarios");
+            if(!api.HasSelectedScenario)
+                GUILayout.Label("Select a saved scenario before handing over to a guest.");
             if(savedIds==null || savedIds.Count==0)
                 GUILayout.Label("Create a scenario below, then select it for the next guest.");
             else foreach(var name in savedIds)
@@ -321,8 +269,12 @@ namespace EvacAI.SummaryUI
                     if(created.IsSuccess) { savedIds=api.GetScenarios(); message="Created. Select it before handover."; }
                 }
                 if(GUILayout.Button("Update existing scenario"))
-                    Report(api.ConfigureScenario(id,obstacles.ToArray(),cue,n));
+                {
+                    var updated=api.ConfigureScenario(id,obstacles.ToArray(),cue,n);
+                    message=updated.IsSuccess?"Saved changes to "+id:updated.Message;
+                }
             }
+            else GUILayout.Label("Enter a positive whole number of seconds.");
             if(GUILayout.Button("Select scenario for next guest"))
                 SelectForGuest();
             if(GUILayout.Button("Refresh list")) savedIds=api.GetScenarios();

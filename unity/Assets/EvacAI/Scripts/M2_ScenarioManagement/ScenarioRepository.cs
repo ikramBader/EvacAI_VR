@@ -7,7 +7,7 @@ using EvacAI.Core;
 
 namespace EvacAI.Scenario
 {
-    public class ScenarioRepository
+    public class ScenarioRepository : IScenarioRepository
     {
         private readonly string _directory;
 
