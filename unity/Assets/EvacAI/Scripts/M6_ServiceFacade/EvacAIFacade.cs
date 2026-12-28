@@ -96,6 +96,12 @@ namespace EvacAI.Facade
             get { return Service.CurrentRole; }
         }
 
+#if UNITY_EDITOR
+        public bool HasEditorPin => new AuthConfigStore().Exists();
+        public void OpenEditorPinSetup() => PinProvisioningWindow.Open();
+#endif
+        public bool HasSelectedScenario => !string.IsNullOrEmpty(Service.ActiveScenarioId);
+
         public bool IsResearcherAuthenticated
         {
             get { return Service.IsResearcherAuthenticated; }

@@ -43,6 +43,7 @@ public class BuildingTrialTests
         service.Records=new SessionRecordRepository(Path.Combine(dir,"sessions"));
         field.SetValue(api,service);
         typeof(EvacAIFacade).GetField("recordDirectory",flags).SetValue(api,Path.Combine(dir,"sessions"));
+        Assert.False(trial.ReadyForGuest);
         Assert.False(trial.Begin());
         var timer=System.Diagnostics.Stopwatch.StartNew();
         Assert.True(api.LoginWithPin(testPin));
@@ -51,8 +52,12 @@ public class BuildingTrialTests
             enabledObstacles=new[]{"ObstacleSlot_04"},informationCue="Use the north exit"});
         Assert.True(create.IsSuccess,create.Message);
         Assert.True(api.SelectScenario("room").IsSuccess);
+        Assert.False(trial.ReadyForGuest);
+        Assert.False(trial.Begin());
         api.Logout();
+        Assert.True(trial.ReadyForGuest);
         Assert.True(trial.Begin());
+        Assert.False(trial.ReadyForGuest);
         Assert.False(trial.Teleport(new Vector3(23,0,10)));
         Assert.False(trial.Teleport(new Vector3(4,0,5)));
         Assert.True(GameObject.Find("ObstacleSlot_04").transform.GetChild(0).gameObject.activeSelf);
@@ -66,6 +71,7 @@ public class BuildingTrialTests
         Assert.NotNull(summary);
         Assert.AreSame(summary,typeof(TrialView).GetField("summary",flags).GetValue(trial));
         Debug.Log("EV40 summary ready ms "+timer.ElapsedMilliseconds);
+        Assert.False(trial.ReadyForGuest);
         Assert.True(summary.Saved);
         Assert.AreEqual("EXIT-B",summary.ExitReached);
         Assert.False(api.ListSessionRecords(null,10,null).IsSuccess);

@@ -28,6 +28,9 @@ namespace EvacAI.SummaryUI
         SessionRecordPage page;
         Vector2 scroll;
         Core.Scenario selected;
+        IReadOnlyList<string> savedIds;
+        public bool ReadyForGuest => api && !running && summary==null &&
+            !api.IsResearcherAuthenticated && api.HasSelectedScenario;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
@@ -114,6 +117,8 @@ namespace EvacAI.SummaryUI
             feet.rotation=Quaternion.identity;
             var result=api.StartSession();
             if(!result.IsSuccess){message=result.Message;return false;}
+            pin="";
+            message="";
             selected=active.Value;
             map=new FloorRoutes(building);
             running=true;
@@ -162,6 +167,7 @@ namespace EvacAI.SummaryUI
                 {
                     if(summary!=null) Dismiss(); else Begin();
                 }
+                if(!XRSettings.isDeviceActive) { hud.text=""; return; }
                 if(!running) hud.text=summary!=null?Describe():
                     api.IsResearcherAuthenticated?"Researcher setup":message+"\nA: researcher | Trigger: start\nAim at floor and trigger to move\nTurn with right stick • Reach an EXIT";
                 return;
@@ -236,14 +242,30 @@ namespace EvacAI.SummaryUI
             GUILayout.Label("EVACAI   /   SINGLE FLOOR");
             if(summary!=null)
             {
-                GUILayout.Label(Describe());
+                GUILayout.Label(Describe().Replace("Trigger to finish",""));
                 GUILayout.Label(summary.Route);
                 if(GUILayout.Button("Finish and clear summary")) Dismiss();
             }
             else if(!api.IsResearcherAuthenticated)
             {
                 GUILayout.Label("Click the floor to teleport. Turn with A / D. Reach an exit.");
-                if(GUILayout.Button("Start as guest")) Begin();
+                if(ReadyForGuest)
+                {
+                    if(GUILayout.Button("Start as guest")) Begin();
+                }
+                else GUILayout.Label("Waiting for a researcher to select a scenario.");
+#if UNITY_EDITOR
+                if(!api.HasEditorPin)
+                {
+                    GUILayout.Space(12);
+                    GUILayout.Label("First use on this computer • Set a researcher PIN (6–12 digits).");
+                    if(GUILayout.Button("Open PIN setup"))
+                        api.OpenEditorPinSetup();
+                    GUILayout.EndScrollView();
+                    GUILayout.EndArea();
+                    return;
+                }
+#endif
                 GUILayout.Space(16);
                 GUILayout.Label("Researcher PIN");
                 pin=GUILayout.PasswordField(pin,'*',12);
@@ -251,6 +273,7 @@ namespace EvacAI.SummaryUI
                 {
                     var r=api.Login(pin);
                     pin="";
+                    savedIds=r.IsSuccess?api.GetScenarios():null;
                     message=r.IsSuccess?"":r.Message;
                 }
                 if(api.LockoutRemainingSeconds>0) GUILayout.Label($"Locked for {api.LockoutRemainingSeconds} s");
@@ -265,8 +288,15 @@ namespace EvacAI.SummaryUI
         {
             if(GUILayout.Button("Log out and hand over to participant"))
             {
-                api.Logout(); page=null; cursor=null; message=""; pin=""; return;
+                api.Logout(); page=null; cursor=null; message=""; pin="";
+                savedIds=null; scroll=Vector2.zero; return;
             }
+            GUILayout.Label("Saved scenarios");
+            if(savedIds==null || savedIds.Count==0)
+                GUILayout.Label("Create a scenario below, then select it for the next guest.");
+            else foreach(var name in savedIds)
+                if(GUILayout.Button("Select  /  "+name)) { id=name; SelectForGuest(); }
+            GUILayout.Space(12);
             GUILayout.Label("Scenario ID");
             id=GUILayout.TextField(id,64);
             GUILayout.Label("Information cue");
@@ -284,23 +314,18 @@ namespace EvacAI.SummaryUI
             if(int.TryParse(seconds,out int n) && n>0)
             {
                 if(GUILayout.Button("Create scenario"))
-                    Report(api.CreateScenario(new Core.Scenario {scenarioId=id,timeLimitSec=n,
-                        informationCue=cue,enabledObstacles=obstacles.ToArray()}));
+                {
+                    var created=api.CreateScenario(new Core.Scenario {scenarioId=id,timeLimitSec=n,
+                        informationCue=cue,enabledObstacles=obstacles.ToArray()});
+                    Report(created);
+                    if(created.IsSuccess) { savedIds=api.GetScenarios(); message="Created. Select it before handover."; }
+                }
                 if(GUILayout.Button("Update existing scenario"))
                     Report(api.ConfigureScenario(id,obstacles.ToArray(),cue,n));
             }
             if(GUILayout.Button("Select scenario for next guest"))
-            {
-                var r=api.SelectScenario(id);
-                Report(r);
-                if(r.IsSuccess)
-                {
-                    cue=r.Value.informationCue;
-                    seconds=r.Value.timeLimitSec.ToString();
-                    obstacles.Clear(); obstacles.AddRange(r.Value.enabledObstacles);
-                }
-            }
-            if(GUILayout.Button("List scenario IDs")) message=string.Join(", ",api.GetScenarios());
+                SelectForGuest();
+            if(GUILayout.Button("Refresh list")) savedIds=api.GetScenarios();
             if(GUILayout.Button("Show saved records")) Load(null);
             if(page==null) return;
             foreach(var r in page.Items)
@@ -316,6 +341,17 @@ namespace EvacAI.SummaryUI
                 GUILayout.EndHorizontal();
             }
             if(!string.IsNullOrEmpty(cursor) && GUILayout.Button("Next page")) Load(cursor);
+        }
+
+        void SelectForGuest()
+        {
+            var r=api.SelectScenario(id);
+            if(!r.IsSuccess) { message=r.Message; return; }
+            cue=r.Value.informationCue;
+            seconds=r.Value.timeLimitSec.ToString();
+            obstacles.Clear();
+            obstacles.AddRange(r.Value.enabledObstacles);
+            message="Selected "+id+". Log out to hand over.";
         }
 
         void Load(string next)
