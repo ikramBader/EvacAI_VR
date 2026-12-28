@@ -35,6 +35,11 @@ namespace EvacAI.Auth
                 throw new ArgumentOutOfRangeException(
                     nameof(iterations));
 
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+            // CNG and the managed provider consume the same UTF-8 bytes and settings.
+            byte[] native = WindowsPinKdf.Derive(pin,salt,iterations,HashSize);
+            if (native != null) return native;
+#endif
             using (var kdf = new Rfc2898DeriveBytes(
                 pin,
                 salt,

@@ -50,8 +50,8 @@ namespace EvacAI.DataLogging
             record.completionTimeSec = time;
             record.actualPathLengthM = (float)distance;
             record.shortestPathLengthM = shortestMetres;
-            record.pathEfficiency = distance > 0 && shortestMetres > 0
-                ? (float)(shortestMetres / distance) : -1f;
+            record.pathEfficiency = distance > 0 && shortestMetres >= 0 && shortestMetres <= distance + 0.001
+                ? Math.Min(1f, (float)(shortestMetres / distance)) : -1f;
         }
     }
 }

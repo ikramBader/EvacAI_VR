@@ -2,7 +2,7 @@
   "name": "EvacAI.Tests.PlayMode",
   "rootNamespace": "EvacAI.Tests.PlayMode",
   "references": [
-    "EvacAI.Core",
+    "EvacAI.Core", "EvacAI.Scenario", "EvacAI.Auth", "EvacAI.DataLogging", "EvacAI.SummaryUI",
     "EvacAI.Simulation",
     "EvacAI.Facade",
     "UnityEngine.TestRunner",
