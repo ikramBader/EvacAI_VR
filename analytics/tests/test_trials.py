@@ -23,7 +23,7 @@ def test_mixed_and_read_only(tmp_path):
 def test_offline_outlier(tmp_path):
     b = tmp_path / "records.csv"
     b.write_text("sessionId,scenarioId,scenarioRevision,outcome,exitReached,completionTimeSec,pathEfficiency\n"
-                 + "".join(f"{i},s,1,Completed,EXIT-B,10,0.9\n" for i in range(24))
+                 + "".join(f"{i},s,1,Completed,EXIT-B,10,0.9\n" for i in range(29))
                  + "detour,s,1,Completed,EXIT-B,80,0.1\n")
     assert report(load([b]), True)[0]["review"] == ["detour"]
 

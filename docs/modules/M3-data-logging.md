@@ -12,7 +12,7 @@ The integration branch builds on EV-19 and its EV-22 dependencies. Keep the comm
 
     python -m evacai_analytics.trials path/to/sessions.csv --ml
 
-The loader checks any available SHA-256 sidecars and compares anonymous session IDs. It reports outcomes, exits and completed-trial averages separately per scenario revision. Isolation Forest runs only on groups with at least 20 completed, scored sessions and varying efficiency. This is an exploratory threshold. Review low-efficiency outliers manually. No participant identities or labels are inferred.
+The loader checks any available SHA-256 sidecars and compares anonymous session IDs. It reports outcomes, exits and completed-trial averages separately per scenario revision. Isolation Forest runs only on groups with at least 30 completed, scored sessions. This is an exploratory threshold. Review low-efficiency outliers manually. No participant identities or labels are inferred.
 
 ## Data flow
 

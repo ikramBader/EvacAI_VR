@@ -100,6 +100,8 @@ namespace EvacAI.Facade
         public bool HasEditorPin => new AuthConfigStore().Exists();
         public void OpenEditorPinSetup() => PinProvisioningWindow.Open();
 #endif
+        public bool NeedsDevicePin => !new AuthConfigStore().Exists();
+        public void SetupDevicePin(string value) => LocalAuthService.SetupDevicePin(value);
         public bool HasSelectedScenario => !string.IsNullOrEmpty(Service.ActiveScenarioId);
 
         public bool IsResearcherAuthenticated

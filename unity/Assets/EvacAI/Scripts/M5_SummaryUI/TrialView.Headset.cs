@@ -9,7 +9,7 @@ namespace EvacAI.SummaryUI
         GameObject marker;
         bool panel, buttonDown, stickDown, backDown;
         int index, digit, scenarioIndex, recordIndex;
-        string entry="";
+        string entry="", firstPin=""; bool setup;
         // Local configuration uses the same facade and lockout as the desktop panel.
         bool HeadsetMenu(InputDevice hand,bool press)
         {
@@ -22,7 +22,7 @@ namespace EvacAI.SummaryUI
             if(!panel)
             {
                 if(!choose) return false;
-                panel=true;
+                panel=true; setup=api.NeedsDevicePin; firstPin=pin=""; digit=0;
                 choose=false;
                 message="";
             }
@@ -35,16 +35,30 @@ namespace EvacAI.SummaryUI
             {
                 digit=(digit+step+10)%10;
                 if(press && pin.Length<12) pin+=digit.ToString();
-                if(back && pin.Length==0) panel=false;
+                if(back && pin.Length==0) {panel=false; firstPin=""; digit=0; return true;}
                 else if(back) pin=pin.Substring(0,pin.Length-1);
                 if(choose)
                 {
+                    if(setup)
+                    {
+                        if(pin.Length<6) message="Use 6 to 12 digits.";
+                        else if(firstPin=="") { firstPin=pin; message="Repeat the same PIN."; }
+                        else if(firstPin!=pin) { firstPin=""; message="Mismatch. Start again."; }
+                        else
+                        {
+                            try { api.SetupDevicePin(pin); setup=false; message="Saved. Enter PIN to sign in."; }
+                            catch(System.Exception) { setup=api.NeedsDevicePin; message="Setup failed. Try again."; }
+                            firstPin="";
+                        }
+                        digit=0; pin="";
+                        return true;
+                    }
                     var r=api.Login(pin);
                     pin="";
                     message=r.IsSuccess?"":r.Message;
                     index=0;
                 }
-                hud.text="Researcher PIN   "+new string('*',pin.Length)+"\nStick: "+digit+
+                hud.text=(setup?(firstPin==""?"Set device PIN   ":"Confirm PIN   "):"Researcher PIN   ")+new string('*',pin.Length)+"\nStick: "+digit+
                     "    Trigger: enter digit\nA: submit    B: erase / return\n"+Wrap(message);
                 return true;
             }

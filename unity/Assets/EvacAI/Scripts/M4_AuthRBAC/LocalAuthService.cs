@@ -153,6 +153,13 @@ namespace EvacAI.Auth
             }
         }
 
+        public static void SetupDevicePin(string value)
+        {
+            if(string.IsNullOrEmpty(value) || value.Length<6 || value.Length>12)
+                throw new ArgumentException("Use 6 to 12 digits.");
+            new LocalAuthService().InitializePin(value,600000);
+        }
+
         internal void InitializePin(
             string pin, int iterations)
         {

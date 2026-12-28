@@ -137,7 +137,7 @@ namespace EvacAI.SummaryUI
                 }
                 if(!XRSettings.isDeviceActive) { hud.text=""; return; }
                 if(!running) hud.text=summary!=null?TrialSummaryText.Format(summary,true):
-                    api.IsResearcherAuthenticated?"Researcher setup":message+"\nA: researcher | Trigger: start\nAim at floor and trigger to move\nTurn with right stick • Reach an EXIT";
+                    api.IsResearcherAuthenticated?"Researcher setup":message+"\nEVACAI CAMPUS  "+Application.version+"\nA: researcher | Trigger: start\nAim at floor and trigger to move\nTurn with right stick • Reach an EXIT";
                 return;
             }
             hand.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 axis);

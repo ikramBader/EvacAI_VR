@@ -1,133 +1,125 @@
-"""EvacAI VR - local REST API (runs offline)."""
+"""Single-operator, loopback-only analysis of an operator-selected export."""
+import argparse
+import getpass
 import hashlib
-import hmac
-import json
+import re
 import secrets
-import uuid
-from datetime import datetime, timezone
+import time
 from pathlib import Path
+from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, SecretStr
+from starlette.exceptions import HTTPException as WebError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-app = FastAPI(title="EvacAI VR API", version="1.0")
-bearer = HTTPBearer()
-
-DATA_FILE = Path(__file__).resolve().parents[2] / "data" / "raw" / "sessions.json"
-SALT = b"evacai-demo"
-
-
-def hash_pw(password: str) -> bytes:
-    return hashlib.pbkdf2_hmac("sha256", password.encode(), SALT, 100_000)
+from .dataset import analyze, read_export
 
 
-# Demo accounts and scenario (replace with real data later)
-USERS = {
-    "trainee": {"password": hash_pw("trainee123"), "role": "trainee"},
-    "instructor": {"password": hash_pw("instructor123"), "role": "instructor"},
-}
-SCENARIOS = {
-    "office_fire_01": {
-        "scenarioId": "office_fire_01",
-        "name": "Office Fire",
-        "exits": ["EXIT-A", "EXIT-B"],
-        "blockedExits": ["EXIT-A"],
-        "targetTimeSec": 90,
-    }
-}
-TOKENS: dict[str, dict] = {}
+class Login(BaseModel):
+    pin: SecretStr
 
 
-class LoginIn(BaseModel):
-    username: str
-    password: str
+class Dataset(BaseModel, extra="forbid"):
+    path: str = "."
 
 
-class SessionIn(BaseModel):
+class Query(BaseModel, extra="forbid"):
     scenarioId: str
-    exitId: str
-    evacuationTimeSec: float = Field(gt=0)
+    scenarioRevision: Optional[int] = Field(default=None, ge=1)
+    seed: Literal[42] = 42
 
 
-def current_user(cred: HTTPAuthorizationCredentials = Depends(bearer)) -> dict:
-    user = TOKENS.get(cred.credentials)
-    if not user:
-        raise HTTPException(401, "Invalid token")
-    return user
+def create_app(directory, pin, output=Path("out")):
+    directory = Path(directory).resolve(strict=True)
+    if not directory.is_dir() or not re.fullmatch("[0-9]{6,12}", pin):
+        raise ValueError("Expected export directory and 6-12 digit temporary PIN")
+    salt = secrets.token_bytes(16)
+
+    def derive(value):
+        return hashlib.pbkdf2_hmac("sha256", value.encode(), salt, 600000)
+
+    verifier = derive(pin)
+    token, failures, until, frame = None, 0, 0, None
+    app = FastAPI(title="EvacAI workstation", version="1.0", docs_url=None, redoc_url=None)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+    @app.exception_handler(WebError)
+    async def error(_, exc):
+        codes = {401: "UNAUTHORIZED", 403: "FORBIDDEN", 423: "LOCKED",
+                 422: "VALIDATION_FAILED", 404: "NOT_FOUND"}
+        return JSONResponse({"error": {"code": codes.get(exc.status_code, "ERROR"),
+                                       "message": exc.detail, "details": {}}}, exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request, _):
+        return await error(request, HTTPException(422, "Invalid request"))
+
+    async def researcher(authorization: Optional[str] = Header(None)):
+        if not authorization:
+            raise HTTPException(403, "Researcher required")
+        if not token or not secrets.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
+            raise HTTPException(401, "Invalid token")
+
+    @app.get("/api/v1/health")
+    async def health():
+        return {"status": "ok"}
+
+    @app.post("/api/v1/auth/pin/verify")
+    async def login(body: Login):
+        nonlocal failures, until, token, frame
+        if time.monotonic() < until:
+            raise HTTPException(423, "Retry later")
+        if not secrets.compare_digest(derive(body.pin.get_secret_value()), verifier):
+            failures += 1
+            if failures >= 5:
+                until, failures = time.monotonic() + 30, 0
+                raise HTTPException(423, "Retry later")
+            raise HTTPException(401, "Invalid PIN")
+        failures, token, frame = 0, secrets.token_urlsafe(32), None
+        return {"role": "Researcher", "token": token}
+
+    @app.post("/api/v1/auth/logout", dependencies=[Depends(researcher)])
+    async def logout():
+        nonlocal token, frame
+        token, frame = None, None
+        return {"role": "Participant"}
+
+    @app.post("/api/v1/analytics/datasets", dependencies=[Depends(researcher)])
+    async def dataset(body: Dataset):
+        nonlocal frame
+        frame = None
+        try:
+            if Path(body.path).is_absolute() or (directory / body.path).resolve() != directory:
+                raise ValueError()
+            frame = read_export(directory)
+        except (ValueError, KeyError, TypeError, OSError, OverflowError):
+            raise HTTPException(422, "Invalid export, path or checksum") from None
+        return {"sessions": len(frame), "scenarios": int(frame.scenario.nunique())}
+
+    def register(operation):
+        async def run(body: Query, _=Depends(researcher)):
+            if frame is None:
+                raise HTTPException(422, "Load the dataset first")
+            try:
+                return analyze(frame, operation, body.scenarioId, body.scenarioRevision, output)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+
+        app.post("/api/v1/analytics/" + operation)(run)
+
+    for operation in ("statistics", "comparisons", "ml/flag-inefficient"):
+        register(operation)
+    return app
 
 
-def load_sessions() -> list[dict]:
-    if not DATA_FILE.exists():
-        return []
-    return json.loads(DATA_FILE.read_text(encoding="utf-8"))
+if __name__ == "__main__":
+    import uvicorn
 
-
-def visible_sessions(user: dict) -> list[dict]:
-    sessions = load_sessions()
-    if user["role"] == "instructor":
-        return sessions
-    return [s for s in sessions if s["username"] == user["username"]]
-
-
-@app.get("/api/v1/health")
-def health():
-    return {"status": "ok"}
-
-
-@app.post("/api/v1/auth/login")
-def login(body: LoginIn):
-    user = USERS.get(body.username)
-    if not user or not hmac.compare_digest(user["password"], hash_pw(body.password)):
-        raise HTTPException(401, "Wrong username or password")
-    token = secrets.token_hex(16)
-    TOKENS[token] = {"username": body.username, "role": user["role"]}
-    return {"token": token, "role": user["role"]}
-
-
-@app.get("/api/v1/scenarios/{scenario_id}")
-def get_scenario(scenario_id: str, user: dict = Depends(current_user)):
-    if scenario_id not in SCENARIOS:
-        raise HTTPException(404, "Scenario not found")
-    return SCENARIOS[scenario_id]
-
-
-@app.post("/api/v1/sessions", status_code=201)
-def create_session(body: SessionIn, user: dict = Depends(current_user)):
-    scenario = SCENARIOS.get(body.scenarioId)
-    if not scenario:
-        raise HTTPException(404, "Scenario not found")
-    if body.exitId not in scenario["exits"]:
-        raise HTTPException(400, "Unknown exit")
-    sessions = load_sessions()
-    session = {
-        "sessionId": uuid.uuid4().hex[:8],
-        "username": user["username"],
-        "createdAt": datetime.now(timezone.utc).isoformat(),
-        **body.model_dump(),
-    }
-    sessions.append(session)
-    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-    DATA_FILE.write_text(json.dumps(sessions, indent=2), encoding="utf-8")
-    return session
-
-
-@app.get("/api/v1/sessions")
-def list_sessions(user: dict = Depends(current_user)):
-    return visible_sessions(user)
-
-
-@app.get("/api/v1/sessions/{session_id}/summary")
-def summary(session_id: str, user: dict = Depends(current_user)):
-    for s in visible_sessions(user):
-        if s["sessionId"] == session_id:
-            scenario = SCENARIOS[s["scenarioId"]]
-            safe = s["exitId"] not in scenario["blockedExits"]
-            in_time = s["evacuationTimeSec"] <= scenario["targetTimeSec"]
-            return {
-                "sessionId": session_id,
-                "safeExit": safe,
-                "withinTargetTime": in_time,
-                "result": "PASS" if safe and in_time else "FAIL",
-            }
-    raise HTTPException(404, "Session not found")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args()
+    uvicorn.run(create_app(args.directory, getpass.getpass("Temporary workstation PIN: ")),
+                host="127.0.0.1", port=8000)

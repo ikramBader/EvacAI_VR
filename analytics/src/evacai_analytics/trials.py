@@ -22,7 +22,7 @@ def same_record(left, right):
     return True
 
 
-def load(paths):
+def load(paths, validate=None):
     sessions = {}
     for path in map(Path, paths):
         raw = path.read_bytes()
@@ -32,6 +32,8 @@ def load(paths):
         text = raw.decode("utf-8-sig")
         rows = csv.DictReader(text.splitlines()) if path.suffix.lower() == ".csv" else [json.loads(text)]
         for r in rows:
+            if validate:
+                validate(r)
             sid = r["sessionId"]
             elapsed = float(r["completionTimeSec"])
             efficiency = r["pathEfficiency"]
@@ -56,6 +58,13 @@ def load(paths):
     return df.sort_values(["scenario", "revision", "session"])
 
 
+def stats(values):
+    if values.empty:
+        return None
+    return dict(mean=float(values.mean()), min=float(values.min()),
+                max=float(values.max()), std=float(values.std(ddof=0)))
+
+
 def report(df, model=False):
     rows = []
     for (scenario, revision), group in df.groupby(["scenario", "revision"]):
@@ -65,10 +74,10 @@ def report(df, model=False):
         status = "disabled"
         if model:
             status = "insufficient data"
-            if len(sample) >= 20 and sample.efficiency.nunique() > 1:
+            if len(sample) >= 30:
                 from sklearn.ensemble import IsolationForest
                 features = sample[["efficiency", "seconds"]]
-                labels = IsolationForest(random_state=19, contamination="auto").fit_predict(features)
+                labels = IsolationForest(random_state=42, contamination="auto").fit_predict(features)
                 flags = sample.loc[(labels == -1) & (sample.efficiency < sample.efficiency.median()),
                                    "session"].tolist()
                 status = "exploratory"
@@ -76,6 +85,8 @@ def report(df, model=False):
                          completed=len(completed), aborted=len(group)-len(completed),
                          meanCompletionSec=completed.seconds.mean() if len(completed) else None,
                          meanEfficiency=sample.efficiency.mean() if len(sample) else None,
+                         completionTimeSec=stats(completed.seconds),
+                         pathEfficiency=stats(sample.efficiency),
                          exits=completed.exit.value_counts().to_dict(), model=status,
                          review=flags, comparison=json.loads(group.to_json(orient="records"))))
     return rows
