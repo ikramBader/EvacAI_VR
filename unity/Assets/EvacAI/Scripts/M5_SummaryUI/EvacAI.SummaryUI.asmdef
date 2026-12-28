@@ -1,7 +1,13 @@
 {
   "name": "EvacAI.SummaryUI",
   "rootNamespace": "EvacAI.SummaryUI",
-  "references": ["EvacAI.Core","EvacAI.Facade","Unity.TextMeshPro"],
+  "references": [
+    "EvacAI.Core", "EvacAI.Simulation",
+    "EvacAI.Facade",
+    "EvacAI.DataLogging",
+    "Unity.TextMeshPro",
+    "Unity.ugui"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
