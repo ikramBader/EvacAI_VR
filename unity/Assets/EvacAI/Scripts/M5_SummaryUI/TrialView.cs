@@ -19,7 +19,8 @@ namespace EvacAI.SummaryUI
         Transform eye, feet;
         FloorRoutes map;
         AudioSource alarm;
-        TextMesh hud;
+        HeadsetPanel hud;
+        bool resultBackHeld;
         string pin="", id="office_fire_01", cue="", seconds="90", message="", cursor;
         readonly List<string> obstacles=new List<string>();
         bool running, held, turnHeld;
@@ -132,6 +133,7 @@ namespace EvacAI.SummaryUI
                 alarm.Stop();
                 if(marker) marker.SetActive(false);
                 summary=api.GetLastSummary();
+                resultBackHeld=true;
             }
             var hand=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             hand.TryGetFeatureValue(CommonUsages.triggerButton,out bool trigger);
@@ -145,14 +147,28 @@ namespace EvacAI.SummaryUI
             }
             if(!running)
             {
+                if(XRSettings.isDeviceActive && summary!=null)
+                {
+                    hand.TryGetFeatureValue(CommonUsages.secondaryButton,out bool back);
+                    if(back && !resultBackHeld)
+                    {
+                        Dismiss();
+                        backDown=true;
+                        hud.Show("");
+                    }
+                    else hud.Show(TrialSummaryText.Format(summary,true));
+                    resultBackHeld=back;
+                    return;
+                }
                 if(XRSettings.isDeviceActive && HeadsetMenu(hand,press)) return;
                 if(press && !api.IsResearcherAuthenticated)
                 {
                     if(summary!=null) Dismiss(); else Begin();
                 }
-                if(!XRSettings.isDeviceActive) { hud.text=""; return; }
-                if(!running) hud.text=summary!=null?TrialSummaryText.Format(summary,true):
-                    api.IsResearcherAuthenticated?"Researcher setup":message+"\nEVACAI CAMPUS  "+Application.version+"\nA: researcher | Trigger: start\nLeft stick: step forward / back\nRight: aim + trigger / stick to turn";
+                if(!XRSettings.isDeviceActive) { hud.Show(""); return; }
+                if(!running) hud.Show(
+                    api.IsResearcherAuthenticated?"Researcher setup":message+"\nEVACAI CAMPUS  "+Application.version+"\nA: researcher | Trigger: start\nLeft stick: step forward / back\nRight: aim + trigger / stick to turn");
+                else hud.Show("");
                 return;
             }
             hand.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 axis);
@@ -162,7 +178,7 @@ namespace EvacAI.SummaryUI
             feet.rotation=Quaternion.Euler(0,yaw,0);
             if(!XRSettings.isDeviceActive)
             {
-                hud.text="";
+                hud.Show("");
                 if(Input.GetMouseButtonDown(0)) Aim(Camera.main.ScreenPointToRay(Input.mousePosition));
                 else
                 {
@@ -175,8 +191,8 @@ namespace EvacAI.SummaryUI
             var left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
             if (!press && left.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 stick) &&
                 StepFromStick(stick, eye.forward)) return;
-            hud.text=(Time.time-began<4?"EMERGENCY • Evacuate now\n":"")+
-                Wrap(selected.informationCue)+"\n"+Mathf.CeilToInt(selected.timeLimitSec-simulation.Elapsed)+" s";
+            hud.Show((Time.time-began<4?"EMERGENCY • Evacuate now\n":"")+
+                Wrap(selected.informationCue)+"\n"+Mathf.CeilToInt(selected.timeLimitSec-simulation.Elapsed)+" s", true);
             if(XRSettings.isDeviceActive && hand.TryGetFeatureValue(CommonUsages.devicePosition,out Vector3 pos) &&
                 hand.TryGetFeatureValue(CommonUsages.deviceRotation,out Quaternion rot))
             {

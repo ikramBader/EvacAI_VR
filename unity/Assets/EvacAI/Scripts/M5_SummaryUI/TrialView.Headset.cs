@@ -58,8 +58,8 @@ namespace EvacAI.SummaryUI
                     message=r.IsSuccess?"":r.Message;
                     index=0;
                 }
-                hud.text=(setup?(firstPin==""?"Set device PIN   ":"Confirm PIN   "):"Researcher PIN   ")+new string('*',pin.Length)+"\nStick: "+digit+
-                    "    Trigger: enter digit\nA: submit    B: erase / return\n"+Wrap(message);
+                hud.Show((setup?(firstPin==""?"Set device PIN   ":"Confirm PIN   "):"Researcher PIN   ")+new string('*',pin.Length)+"\nStick: "+digit+
+                    "    Trigger: enter digit\nA: submit    B: erase / return\n"+Wrap(message));
                 return true;
             }
             if(back)
@@ -135,8 +135,8 @@ namespace EvacAI.SummaryUI
                 }
                 else message="Browse records first";
             }
-            hud.text="Researcher   |   B: hand over\nStick: browse   Trigger: apply\n> "+options[index]+"\n"+
-                Wrap(id+"   "+seconds+" s\n"+cue+"\n"+string.Join(", ",obstacles)+"\n"+entry+"\n"+message);
+            hud.Show("Researcher   |   B: hand over\nStick: browse   Trigger: apply\n> "+options[index]+"\n"+
+                Wrap(id+"   "+seconds+" s\n"+cue+"\n"+string.Join(", ",obstacles)+"\n"+entry+"\n"+message));
             return true;
         }
     }

@@ -2,7 +2,7 @@
 
 ## Quest 2 lab build
 
-Use a separate Android working copy. Follow [Quest setup](quest-setup.md) through the OpenXR step, then use EvacAI > Build Quest 2 test APK. This changes Android player settings and writes unity/Builds/EvacAI-Campus.apk (com.evacai.lab.ev40quest2, 1.1, code 2). Keep APKs, signing material and local records out of Git.
+Use a separate Android working copy. Follow [Quest setup](quest-setup.md) through the OpenXR step, then use EvacAI > Build Quest 2 test APK. This changes Android player settings and writes unity/Builds/EvacAI-Campus.apk (com.evacai.lab.ev40quest2, 1.4, code 5). Keep APKs, signing material and local records out of Git.
 
 The lab administrator should provision the headset before handing it to participants. On a fresh installation the first operator can set the researcher PIN. Press A, choose digits with the right stick, use the trigger to enter and B to erase. Submit 6-12 digits with A, repeat, then sign in. Never share the PIN in Jira. Participants can start with the trigger.
 

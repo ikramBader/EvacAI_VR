@@ -95,6 +95,19 @@ public class BuildingTrialTests
         Assert.False(trial.WalkDesktop(1,.1f));
         Assert.True(summary.Saved);
         Assert.AreEqual("EXIT-B",summary.ExitReached);
+        var panel=typeof(TrialView).GetField("hud",flags).GetValue(trial);
+        panel.GetType().GetMethod("Show",flags).Invoke(panel,
+            new object[]{TrialSummaryText.Format(summary,true),false});
+        var root=((Component)panel).transform;
+        var resultText=root.GetComponentInChildren<TextMesh>();
+        StringAssert.Contains("YOUR RESULTS",resultText.text);
+        Assert.AreEqual(0f,root.localPosition.y,.001f);
+        var letters=resultText.GetComponent<MeshRenderer>();
+        Assert.True(letters.sharedMaterial.shader.isSupported);
+        var extent=Vector3.Scale(letters.localBounds.size,resultText.transform.localScale);
+        Assert.That(extent.x,Is.InRange(.3f,1.35f));
+        Assert.That(extent.y,Is.InRange(.2f,.9f));
+        Assert.Greater(root.Find("Reading background").localScale.x,extent.x);
         Assert.False(api.ListSessionRecords(null,10,null).IsSuccess);
         api.ClearSummary();
         Assert.IsNull(api.GetLastSummary());
