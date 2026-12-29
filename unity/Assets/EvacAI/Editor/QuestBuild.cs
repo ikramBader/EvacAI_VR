@@ -12,6 +12,8 @@ public static class QuestBuild
             throw new BuildFailedException("Switch to Android and configure Quest OpenXR first.");
 
         if (UnityEngine.Application.isBatchMode) QuestSetup.Configure();
+        // OpenXR 1.9 requires linear color when Android includes OpenGLES.
+        PlayerSettings.colorSpace = UnityEngine.ColorSpace.Linear;
         PlayerSettings.productName = "EvacAI VR";
         PlayerSettings.bundleVersion = "1.5";
         PlayerSettings.Android.bundleVersionCode = 6;
