@@ -23,7 +23,7 @@ namespace EvacAI.DataLogging
         public TrialLogger(Func<Vector3> position, Func<Vector3,float> baseline,
             int revision, float limit, string directory = null)
         {
-            this.directory = directory ?? Path.Combine(Application.persistentDataPath,"EvacAI","sessions");
+            this.directory = directory ?? SessionRecordRepository.DefaultDirectory;
             this.position = position;
             this.baseline = baseline;
             this.revision = revision;
@@ -97,7 +97,7 @@ namespace EvacAI.DataLogging
             summary.Saved=true;
         }
 
-        static void Save(string dir,string id,byte[] bytes)
+        internal static void Save(string dir,string id,byte[] bytes)
         {
             Directory.CreateDirectory(dir);
             string path=Path.Combine(dir,id), temp=path+"."+Guid.NewGuid().ToString("N");

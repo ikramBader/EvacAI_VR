@@ -39,9 +39,9 @@ namespace EvacAI.DataLogging
         private readonly Func<DateTime> _utcNow;
 
         public ExportService()
-            : this(Path.Combine(
-                Application.persistentDataPath,
-                "EvacAI"))
+            : this(SessionRecordRepository.DefaultDirectory,
+                Path.Combine(Application.persistentDataPath, "EvacAI", "exports"),
+                () => DateTime.UtcNow)
         {
         }
 
