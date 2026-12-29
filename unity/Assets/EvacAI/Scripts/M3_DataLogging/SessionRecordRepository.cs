@@ -7,11 +7,13 @@ using System.Text.RegularExpressions;
 using UnityEngine;
 using EvacAI.Core;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("EvacAI.Tests.EditMode")]
+
 namespace EvacAI.DataLogging
 {
     /// <summary>
     /// M3: read-only access to .../EvacAI/sessions/{sessionId}.json
-    /// (Phase 2, section 3.1). Nothing here writes or deletes a record
+    /// (Phase 2, section 3.1). Migration only adds verified missing records
     /// (BR-04, FR-27). Used by the records list (EV-22) and by
     /// ExportService (EV-21).
     /// </summary>
@@ -38,11 +40,56 @@ namespace EvacAI.DataLogging
 
         private readonly string _sessionsDirectory;
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static string privateDirectory;
+#endif
+        internal static string DefaultDirectory
+        {
+            get
+            {
+                string legacy = Path.Combine(Application.persistentDataPath, "EvacAI", "sessions");
+#if UNITY_ANDROID && !UNITY_EDITOR
+                if (privateDirectory != null) return privateDirectory;
+                // Keep originals in the app sandbox, separate from USB-visible exports.
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var files = activity.Call<AndroidJavaObject>("getFilesDir"))
+                {
+                    string target = Path.Combine(files.Call<string>("getAbsolutePath"), "EvacAI", "sessions");
+                    Directory.CreateDirectory(target);
+                    if (Directory.Exists(legacy))
+                        ImportVerified(legacy, target);
+                    privateDirectory = target;
+                    return target;
+                }
+#else
+                return legacy;
+#endif
+            }
+        }
+
+        internal static void ImportVerified(string source, string target)
+        {
+            var old = new SessionRecordRepository(source);
+            foreach (var file in Directory.GetFiles(source, "*.json"))
+            {
+                string id = Path.GetFileNameWithoutExtension(file);
+                if (!SessionIdPattern.IsMatch(id) || File.Exists(Path.Combine(target, id + ".json"))) continue;
+                try
+                {
+                    var record = old.LoadVerified(id);
+                    if (!record.HasSidecar) { Debug.LogWarning("Skipping unverified legacy session."); continue; }
+                    TrialLogger.Save(target, id, record.Bytes);
+                }
+                catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is FormatException)
+                {
+                    Debug.LogWarning("Legacy session could not be imported: " + ex.GetType().Name);
+                }
+            }
+        }
+
         public SessionRecordRepository()
-            : this(Path.Combine(
-                Application.persistentDataPath,
-                "EvacAI",
-                "sessions"))
+            : this(DefaultDirectory)
         {
         }
 

@@ -8,7 +8,7 @@ Open Actions, select CI-CD and open the run for the commit being demonstrated. U
 
 ## Publish from GitHub
 
-After team approval, push a new tag on the intended commit. For APK version 1.5 use v1.5.0-rc.1 for a prerelease or v1.5.0 for a stable release. A tag triggers a fresh run. The release job only runs after validation and uploads the same verified files to GitHub Releases. A failure blocks publication. Use a new tag for a corrected build and retain the previous release.
+After team approval, push a new tag on the intended commit. For APK version 1.6 use v1.6.0-rc.1 for a prerelease or v1.6.0 for a stable release. A tag triggers a fresh run. The release job only runs after validation and uploads the same verified files to GitHub Releases. A failure blocks publication. Use a new tag for a corrected build and retain the previous release.
 
 ## Device updates
 

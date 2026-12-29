@@ -187,7 +187,7 @@ namespace EvacAI.SummaryUI
             Action("Researcher","",975,614,350,88);
         }
 
-        internal void Results(SessionSummary result)
+        internal int Results(SessionSummary result, int page)
         {
             Open("YOUR RESULTS",result.Saved?"Session saved   /   B clears this screen":"Save failed   /   B clears this screen");
             Box("Outcome",600,221,1100,91,tile);
@@ -205,10 +205,11 @@ namespace EvacAI.SummaryUI
             Box("Efficiency track",600,530,1080,20,tile);
             float fill=1080*Mathf.Clamp01(result.Efficiency);
             if(fill>0) Box("Efficiency",60+fill/2,530,fill,20,teal);
-            var points=(result.Route??"").Split(new[]{" > "},System.StringSplitOptions.None);
-            Caption("Route   "+points[0]+"   >   "+points[points.Length-1],600,601,1110,84,38,white);
-            Action("B     Finish","",600,683,463,72);
+            string line=TrialSummaryText.RoutePage(result.Route,page,out int count);
+            Caption(line,600,601,1110,84,35,white);
+            Action(count>1?"A   Next route page      /      B   Finish":"B     Finish","",600,683,1000,72);
             Focus(0);
+            return count;
         }
 
         internal void Run(Core.Scenario drill)

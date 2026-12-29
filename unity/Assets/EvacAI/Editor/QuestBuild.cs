@@ -15,8 +15,8 @@ public static class QuestBuild
         // OpenXR 1.9 requires linear color when Android includes OpenGLES.
         PlayerSettings.colorSpace = UnityEngine.ColorSpace.Linear;
         PlayerSettings.productName = "EvacAI VR";
-        PlayerSettings.bundleVersion = "1.5";
-        PlayerSettings.Android.bundleVersionCode = 6;
+        PlayerSettings.bundleVersion = "1.6";
+        PlayerSettings.Android.bundleVersionCode = 7;
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.evacai.lab.ev40quest2");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;

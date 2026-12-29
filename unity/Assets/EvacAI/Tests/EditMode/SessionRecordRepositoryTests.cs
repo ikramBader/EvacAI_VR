@@ -70,6 +70,40 @@ namespace EvacAI.Tests.EditMode
             _repository = new SessionRecordRepository(_sessions);
         }
 
+        [Test]
+        public void MigrationPreservesOriginalAndRejectsUnverifiedFiles()
+        {
+            string target = Path.Combine(_root, "private");
+            WriteSession("good");
+            WriteSession("missing", sidecar: false);
+            File.AppendAllText(WriteSession("changed"), " ");
+            SessionRecordRepository.ImportVerified(_sessions, target);
+            var migrated = new SessionRecordRepository(target);
+            var original = migrated.LoadVerified("good");
+            Assert.True(original.HasSidecar);
+            Assert.AreEqual(1, Directory.GetFiles(target, "*.json").Length);
+            WriteSession("good", scenarioId: "other");
+            SessionRecordRepository.ImportVerified(_sessions, target);
+            CollectionAssert.AreEqual(original.Bytes, migrated.LoadVerified("good").Bytes);
+            foreach (string file in Directory.GetFiles(target))
+            {
+                Assert.True(new FileInfo(file).IsReadOnly);
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+
+        [Test]
+        public void RoutePagesIncludeIntermediateSamplesAndWrap()
+        {
+            const string route = "start > north > hall > door > end";
+            Assert.AreEqual("Route 1/2   start > north > hall",
+                EvacAI.SummaryUI.TrialSummaryText.RoutePage(route, 0, out int count));
+            Assert.AreEqual(2, count);
+            Assert.AreEqual("Route 2/2   door > end",
+                EvacAI.SummaryUI.TrialSummaryText.RoutePage(route, 1, out _));
+            StringAssert.Contains("north", EvacAI.SummaryUI.TrialSummaryText.RoutePage(route, 2, out _));
+        }
+
         [TearDown]
         public void TearDown()
         {

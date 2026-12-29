@@ -4,6 +4,16 @@ namespace EvacAI.SummaryUI
 {
     public static class TrialSummaryText
     {
+        public static string RoutePage(string route, int page, out int count)
+        {
+            var points = (route ?? "").Split(new[] { " > " }, System.StringSplitOptions.None);
+            const int size = 3;
+            count = (points.Length + size - 1) / size;
+            int first = (page % count) * size;
+            return $"Route {first / size + 1}/{count}   " +
+                string.Join(" > ", points, first, System.Math.Min(size, points.Length - first));
+        }
+
         public static string Format(SessionSummary summary, bool compact)
         {
             if (summary == null) return "No summary available.";

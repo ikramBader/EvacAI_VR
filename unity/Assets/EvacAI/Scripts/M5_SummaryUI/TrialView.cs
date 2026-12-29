@@ -26,6 +26,7 @@ namespace EvacAI.SummaryUI
         bool running, held, turnHeld;
         float yaw, began;
         SessionSummary summary;
+        int routePage, routePages;
         SessionRecordPage page;
         Vector2 scroll;
         Core.Scenario selected;
@@ -134,7 +135,9 @@ namespace EvacAI.SummaryUI
                 if(marker) marker.SetActive(false);
                 summary=api.GetLastSummary();
                 resultBackHeld=true;
-                if(XRSettings.isDeviceActive && summary!=null) hud.Results(summary);
+                routePage=0;
+                buttonDown=true;
+                if(XRSettings.isDeviceActive && summary!=null) routePages=hud.Results(summary,0);
             }
             var hand=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             hand.TryGetFeatureValue(CommonUsages.triggerButton,out bool trigger);
@@ -151,6 +154,13 @@ namespace EvacAI.SummaryUI
                 if(XRSettings.isDeviceActive && summary!=null)
                 {
                     hand.TryGetFeatureValue(CommonUsages.secondaryButton,out bool back);
+                    hand.TryGetFeatureValue(CommonUsages.primaryButton,out bool next);
+                    if(next && !buttonDown && !back && routePages>1)
+                    {
+                        routePage=(routePage+1)%routePages;
+                        hud.Results(summary,routePage);
+                    }
+                    buttonDown=next;
                     if(back && !resultBackHeld)
                     {
                         Dismiss();

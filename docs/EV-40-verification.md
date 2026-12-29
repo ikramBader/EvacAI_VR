@@ -42,9 +42,9 @@ E = EditMode coverage, P = PlayMode coverage, A = Python tests or report impleme
 | FR-24 | Automatic route and metrics | TrialLogger and verified saved record | P |
 | FR-25 | Session ID, scenario and time | TrialLogger and SessionRecordRepository | P |
 | FR-26 | Local persistence | BuildingRoutesAndRecords loads saved JSON | P |
-| FR-27 | Prevent modification | Read-only flag and integrity checks. Filesystem owners can still remove files | L |
+| FR-27 | Prevent modification | Quest 1.6 stores originals under Android getFilesDir. Verified migration skips mismatches and existing IDs. Export copies stay separate. MigrationPreservesOriginalAndRejectsUnverifiedFiles covers migration. | E, C |
 | FR-28 | Decision summary | GuestFlowAndResearcherExport checks summary binding | P |
-| FR-29 | Route, exit, duration and efficiency | TrialSummaryText.Format shortens long routes in compact mode. Verify readability and route identification on Quest | C |
+| FR-29 | Route, exit, duration and efficiency | HeadsetPanel.Results and TrialSummaryText.RoutePage show all recorded samples in order. RoutePagesIncludeIntermediateSamplesAndWrap covers pagination. | E, C |
 | FR-30 | Completed or aborted | BuildingRoutesAndRecords checks both outcomes | P |
 | FR-31 | Own summary only | Guest access denied to records. Clear summary before handing off | P |
 | FR-32 | Read-only summary | TrialView summary has display and dismiss controls | C |
@@ -65,7 +65,13 @@ E = EditMode coverage, P = PlayMode coverage, A = Python tests or report impleme
 | FR-47 | Configure scenario | ScenarioConfigurationTests and Router_PatchingOnlyCuePreservesTimeAndObstacles | E |
 | FR-48 | View and export | GuestFlowAndResearcherExport and Router_ProtectsRecordsAndListsCommittedExports cover listing, detail, filtering, CSV, JSON and role checks | E, P |
 
-## Verification run
+## Quest 1.6 acceptance
+
+The local Android project passed 156 EditMode tests including both new regression tests. On the headset, start a selected drill with the right trigger, listen for the alarm, check the initial ALARM message and read the cue. Aim at a green floor marker and pull the right trigger. Check signs A, B and C. After the run press A to cycle through samples and B to clear the result.
+
+On the first access in each launch, verified legacy sessions are copied into private storage if absent. Old files remain untouched. A missing or damaged legacy checksum prevents import. Check the researcher list and export a migrated record. Clearing application data, uninstalling, or administrative access can still destroy local records. Export before device maintenance. Desktop file ownership is unchanged.
+
+## Earlier verification run
 
 Unity 6000.7.1f1 on Windows in a separate copy with matching EvacAI sources. EditMode passed 154/154. PlayMode passed 2/2 with Direct3D 11. The initial no-graphics PlayMode run failed when the TMP importer requested a graphical view. Python passed 4/4. The repository targets Unity 2022.3.45f1 and still needs validation there.
 
