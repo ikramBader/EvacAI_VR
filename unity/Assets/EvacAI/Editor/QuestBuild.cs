@@ -11,6 +11,7 @@ public static class QuestBuild
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             throw new BuildFailedException("Switch to Android and configure Quest OpenXR first.");
 
+        if (UnityEngine.Application.isBatchMode) QuestSetup.Configure();
         PlayerSettings.productName = "EvacAI VR";
         PlayerSettings.bundleVersion = "1.5";
         PlayerSettings.Android.bundleVersionCode = 6;
