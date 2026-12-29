@@ -22,7 +22,7 @@ namespace EvacAI.SummaryUI
         }
 
         internal static void CreateFeedback(GameObject gameObject, BuildingController building,
-            Transform eye, out AudioSource alarm, out TextMesh hud)
+            Transform eye, out AudioSource alarm, out HeadsetPanel hud)
         {
             alarm=gameObject.AddComponent<AudioSource>();
             var samples=new float[44100];
@@ -30,7 +30,9 @@ namespace EvacAI.SummaryUI
                 if(i%14700<10500) samples[i]=.12f*Mathf.Sin(2*Mathf.PI*880*i/44100f);
             alarm.clip=AudioClip.Create("Evacuation alert",samples.Length,1,44100,false);
             alarm.clip.SetData(samples,0);
-            hud=Label(eye,new Vector3(0,.26f,1.5f),.028f);
+            hud=new GameObject("EvacAI headset panel").AddComponent<HeadsetPanel>();
+            hud.transform.SetParent(eye,false);
+            hud.Initialize();
             foreach(var exit in building.Exits)
                 if(exit && exit.ExitSign)
                     foreach(var r in exit.ExitSign.GetComponentsInChildren<Renderer>()) r.enabled=false;

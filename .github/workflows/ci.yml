@@ -53,22 +53,65 @@ jobs:
         with:
           projectPath: unity
           targetPlatform: Android
+          buildMethod: QuestBuild.Run
+          versioning: None
       - uses: actions/upload-artifact@v4
         with:
           name: EvacAI-apk
-          path: build/Android
+          path: unity/Builds/EvacAI-Campus.apk
+          if-no-files-found: error
+
+  delivery:
+    needs: build-apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: EvacAI-apk
+          path: apk
+      - name: Validate Quest signature, ARM64, OpenXR and version
+        shell: bash
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          set -euo pipefail
+          sdk=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          python3 tools/deliver.py apk/EvacAI-Campus.apk delivery "$GITHUB_SHA" --tag "$TAG" --sdk "$sdk"
+          (cd delivery && sha256sum --check SHA256SUMS)
+          unzip -t delivery/EvacAI-Analytics.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EvacAI-Delivery
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 30
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-apk
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: delivery
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: EvacAI-apk
-          path: apk
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: apk/**/*.apk
+          name: EvacAI-Delivery
+          path: delivery
+      - name: Verify and release the same files
+        working-directory: delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "EvacAI VR $GITHUB_REF_NAME" "${flags[@]}" \
+            --notes "Quest 2 lab build and offline analytics. Check delivery.json for the signing certificate before updating a headset. Keep existing session data backed up." \
+            EvacAI-Quest2.apk EvacAI-Analytics.zip Quest-setup.md delivery.json SHA256SUMS
