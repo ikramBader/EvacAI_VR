@@ -203,6 +203,8 @@ namespace EvacAI.Facade
             return Service.SelectScenario(scenarioId);
         }
 
+        public FacadeResult<Core.Scenario> PreviewScenario(string key) => Service.GetScenario(key);
+
         public FacadeResult<Core.Scenario> GetActiveScenario()
         {
             return Service.GetActiveScenario();

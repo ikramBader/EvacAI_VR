@@ -48,6 +48,22 @@ public class BuildingTrialTests
         var timer=System.Diagnostics.Stopwatch.StartNew();
         Assert.True(api.LoginWithPin(testPin));
         Debug.Log("EV40 PIN ms "+timer.ElapsedMilliseconds);
+        var menu=typeof(TrialView).GetField("screen",flags);
+        var focus=typeof(TrialView).GetField("index",flags);
+        var activate=typeof(TrialView).GetMethod("ActivateCard",flags);
+        foreach(int card in new[]{0,1,2})
+        {
+            menu.SetValue(trial,System.Enum.Parse(menu.FieldType,"Drills"));
+            focus.SetValue(trial,card);
+            activate.Invoke(trial,null);
+            Assert.AreEqual("Ready",menu.GetValue(trial).ToString());
+            var active=api.GetActiveScenario().Value;
+            Assert.AreEqual(new[]{120,90,60}[card],active.timeLimitSec);
+            Assert.AreEqual(card==0?0:1,active.enabledObstacles.Length);
+        }
+        var before=api.GetActiveScenario().Value.scenarioId;
+        Assert.True(api.PreviewScenario("campus_open_practice").IsSuccess);
+        Assert.AreEqual(before,api.GetActiveScenario().Value.scenarioId);
         var create=api.CreateScenario(new Scenario{scenarioId="room",timeLimitSec=90,
             enabledObstacles=new[]{"ObstacleSlot_04"},informationCue="Use the north exit"});
         Assert.True(create.IsSuccess,create.Message);
@@ -56,6 +72,7 @@ public class BuildingTrialTests
         Assert.False(trial.Begin());
         api.Logout();
         Assert.True(trial.ReadyForGuest);
+        Assert.False(api.PreviewScenario("campus_open_practice").IsSuccess);
         Assert.True(trial.Begin());
         Assert.False(trial.ReadyForGuest);
         var participant=Camera.main.transform.parent;
@@ -96,18 +113,17 @@ public class BuildingTrialTests
         Assert.True(summary.Saved);
         Assert.AreEqual("EXIT-B",summary.ExitReached);
         var panel=typeof(TrialView).GetField("hud",flags).GetValue(trial);
-        panel.GetType().GetMethod("Show",flags).Invoke(panel,
-            new object[]{TrialSummaryText.Format(summary,true),false});
+        panel.GetType().GetMethod("Results",flags).Invoke(panel,new object[]{summary});
         var root=((Component)panel).transform;
-        var resultText=root.GetComponentInChildren<TextMesh>();
-        StringAssert.Contains("YOUR RESULTS",resultText.text);
+        Canvas.ForceUpdateCanvases();
+        var resultPage=root.Find("Quest canvas/YOUR RESULTS");
+        Assert.NotNull(resultPage);
         Assert.AreEqual(0f,root.localPosition.y,.001f);
-        var letters=resultText.GetComponent<MeshRenderer>();
-        Assert.True(letters.sharedMaterial.shader.isSupported);
-        var extent=Vector3.Scale(letters.localBounds.size,resultText.transform.localScale);
-        Assert.That(extent.x,Is.InRange(.3f,1.35f));
-        Assert.That(extent.y,Is.InRange(.2f,.9f));
-        Assert.Greater(root.Find("Reading background").localScale.x,extent.x);
+        Assert.NotNull(resultPage.Find("TIME"));
+        Assert.NotNull(resultPage.Find("DISTANCE"));
+        Assert.NotNull(resultPage.Find("EFFICIENCY"));
+        Assert.NotNull(resultPage.Find("B     Finish"));
+        Assert.True(Resources.Load<Shader>("HeadsetOverlay").isSupported);
         Assert.False(api.ListSessionRecords(null,10,null).IsSuccess);
         api.ClearSummary();
         Assert.IsNull(api.GetLastSummary());
