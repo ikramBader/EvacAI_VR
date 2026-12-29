@@ -12,7 +12,7 @@ One fixed floor is required by FR-01. Scenarios change obstacles, cue and deadli
 
 ## Evidence by requirement
 
-E = EditMode coverage, P = PlayMode coverage, A = Python tests or report implementation, C = code inspection, H = headset acceptance pending, L = limited protection. Coverage describes the cited behavior only. Automated tests use test credentials and simulated movement. They do not establish end-to-end headset acceptance.
+E = EditMode coverage, P = PlayMode coverage, A = Python tests or report implementation, C = code inspection, H = tester-reported pass on Quest 2 (1.6). Coverage describes the cited behavior only. Automated tests use test credentials and simulated movement. They do not establish end-to-end headset acceptance.
 
 | ID | Requirement | Evidence and remaining checks | Basis |
 |---|---|---|---|
@@ -20,17 +20,17 @@ E = EditMode coverage, P = PlayMode coverage, A = Python tests or report impleme
 | FR-02 | Three unique exits | BuildingController.Validate and scene exit IDs | P |
 | FR-03 | Alternative routes | BuildingRoutesAndRecords checks north and south | P |
 | FR-04 | Fixed spawn | TrialView.Begin resets feet and yaw | C |
-| FR-05 | Controller teleport | TrialView.Update and Teleport. Controller aim still unverified | H |
+| FR-05 | Controller teleport | PASS. Right controller trigger teleported the participant to a green floor target | H |
 | FR-06 | Walls and closed doors | FloorRoutes.Clear rejects blocked segments. Check each door manually | P |
 | FR-07 | Exit detection | ExitAt detects A, B and C, rejects the spawn. Full guest flow tested at B. Check physical aiming on device | P |
-| FR-08 | Static exit signs | TrialView.Start creates labels. Check visibility from each approach | H |
+| FR-08 | Static exit signs | PASS. Exit signs A, B and C were readable during the drill | H |
 | FR-09 | Obstacle slots | GuestFlowAndResearcherExport activates slot 04 | P |
 | FR-10 | JSON scenario definition | ScenarioRepository and ScenarioValidator tests | E |
 | FR-11 | Researcher selects scenario | ActiveScenarioStore and handover test | P |
 | FR-12 | Guest starts selection | GuestFlowAndResearcherExport rejects missing selection | P |
 | FR-13 | Apply obstacles on start | GuestFlowAndResearcherExport tests active geometry | P |
-| FR-14 | Alarm and emergency notice | TrialView.Begin and Update. Listen and check timing | H |
-| FR-15 | Text cue | TrialView.Update and Wrap. Check long cues in headset | H |
+| FR-14 | Alarm and emergency notice | PASS. Alarm sounded and ALARM appeared at the start of the drill | H |
+| FR-15 | Text cue | PASS. The selected scenario cue was visible and readable | H |
 | FR-16 | Configuration lock | ConfigLock and ScenarioConfigurationTests | E |
 | FR-17 | Time limit | BuildingRoutesAndRecords checks timeout | P |
 | FR-18 | Route choice | FloorRoutes and two paths. Confirm controller traversal | P |
@@ -66,6 +66,12 @@ E = EditMode coverage, P = PlayMode coverage, A = Python tests or report impleme
 | FR-48 | View and export | GuestFlowAndResearcherExport and Router_ProtectsRecordsAndListsCommittedExports cover listing, detail, filtering, CSV, JSON and role checks | E, P |
 
 ## Quest 1.6 acceptance
+
+**EV-40 | Meta Quest 2 | 2026-12-29 | [PR #9](https://github.com/ikramBader/EvacAI_VR/pull/9) | bbc689b**
+
+The tester confirmed that all four checks in the guided drill worked and were clear. FR-05, FR-08, FR-14 and FR-15 passed manual acceptance for the tested scenario. The local build was upgraded from 1.5 to 1.6 in place. ADB confirmed version 1.6, OpenXR focus and 18 legacy files before and after installation. These observations do not independently verify sound, visibility, migration of every file or every possible cue length. The tester used the locally signed APK.
+
+### Repeat the drill
 
 The local Android project passed 156 EditMode tests including both new regression tests. On the headset, start a selected drill with the right trigger, listen for the alarm, check the initial ALARM message and read the cue. Aim at a green floor marker and pull the right trigger. Check signs A, B and C. After the run press A to cycle through samples and B to clear the result.
 
